@@ -171,7 +171,7 @@ def inyectar_estado_admin():
         "csrf_admin_global": obtener_csrf_admin() if conectado else "",
         "modo_base_datos": modo_base_datos,
         "modo_local": LOCAL_MODE,
-        "admin_usuario_configurado": os.getenv("ADMIN_USERNAME", "paolaloli").strip(),
+        "admin_usuario_configurado": os.getenv("ADMIN_USERNAME", "paolaa").strip(),
         "admin_password_local_default": LOCAL_MODE and os.getenv("ADMIN_PASSWORD", "9") == "9",
         "cart_count": cantidad_carrito_actual(),
     }
