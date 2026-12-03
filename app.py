@@ -811,3 +811,17 @@ def admin_qr():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)
+    @app.post("/admin/qr/limite/<campaign_id>")
+@admin_required
+def admin_actualizar_limite_qr(campaign_id):
+    validar_csrf_admin()
+    nuevo_limite = request.form.get("limite_personas")
+    if nuevo_limite and nuevo_limite.isdigit():
+        qr_campanas.update_one(
+            {"_id": ObjectId(campaign_id) if ObjectId.is_valid(campaign_id) else campaign_id},
+            {"$set": {"max_canjeos": int(nuevo_limite)}}
+        )
+        flash("Límite de canjes actualizado correctamente.", "success")
+    else:
+        flash("El límite ingresado no es válido.", "error")
+    return redirect(url_for("admin_qr"))
