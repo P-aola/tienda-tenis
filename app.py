@@ -773,15 +773,15 @@ def admin_qr():
     if request.method == "POST":
         validar_csrf_admin()
         producto_id = request.form.get("producto_id")
-        descuento = request.form.get("descuento")
-        limite_personas = request.form.get("limite_personas")
+        descuento_porcentaje = request.form.get("descuento_porcentaje")
+        max_canjeos = request.form.get("max_canjeos")
         
         token = secrets.token_urlsafe(8)
         qr_campanas.insert_one({
             "token": token,
             "producto_id": ObjectId(producto_id) if ObjectId.is_valid(producto_id) else producto_id,
-            "descuento": float(descuento) if descuento else 0,
-            "max_canjeos": int(limite_personas) if limite_personas else 1,
+            "descuento_porcentaje": float(descuento_porcentaje) if descuento_porcentaje else 20,
+            "max_canjeos": int(max_canjeos) if max_canjeos else 1,
             "canjeos": 0,
             "activa": True,
             "created_at": ahora_utc()
@@ -799,12 +799,23 @@ def admin_qr():
         c["url_publica"] = url_publica_qr(c["token"])
         try:
             c["qr_data_url"] = generar_qr_data_url(c["url_publica"])
+            c["imagen_qr"] = c["qr_data_url"]
         except Exception:
             c["qr_data_url"] = ""
+            c["imagen_qr"] = ""
+        
+        # Soportar nombres de variables de la plantilla admin_qr.html
+        c["es_limitado"] = es_tenis_limitado(productos.find_one({"_id": c.get("producto_id")}))
+        prod_obj = productos.find_one({"_id": c.get("producto_id")})
+        c["producto_nombre"] = prod_obj.get("nombre", "Tenis") if prod_obj else "Tenis"
+        c["descuento_porcentaje"] = c.get("descuento_porcentaje", 20)
+        c["restantes"] = max(0, int(c.get("max_canjeos", 1)) - int(c.get("canjeos", 0)))
+        c["creado_texto"] = c.get("created_at").strftime("%d/%m/%Y") if c.get("created_at") else ""
     
     lista_productos = list(productos.find().sort("nombre", 1))
     for p in lista_productos:
         p["id_str"] = str(p["_id"])
+        p["edicion_limitada"] = es_tenis_limitado(p)
         
     return render_template("admin_qr.html", campanas=campanas, productos=lista_productos, csrf_token=obtener_csrf_admin())
 
@@ -813,7 +824,7 @@ def admin_qr():
 @admin_required
 def admin_actualizar_limite_qr(campaign_id):
     validar_csrf_admin()
-    nuevo_limite = request.form.get("limite_personas")
+    nuevo_limite = request.form.get("max_canjeos")
     if nuevo_limite and nuevo_limite.isdigit():
         qr_campanas.update_one(
             {"_id": ObjectId(campaign_id) if ObjectId.is_valid(campaign_id) else campaign_id},
@@ -822,6 +833,23 @@ def admin_actualizar_limite_qr(campaign_id):
         flash("Límite de canjes actualizado correctamente.", "success")
     else:
         flash("El límite ingresado no es válido.", "error")
+    return redirect(url_for("admin_qr"))
+
+
+@app.post("/admin/qr/estado/<campaign_id>")
+@admin_required
+def admin_estado_qr(campaign_id):
+    validar_csrf_admin()
+    campana = qr_campanas.find_one({"_id": ObjectId(campaign_id) if ObjectId.is_valid(campaign_id) else campaign_id})
+    if campana:
+        nuevo_estado = not campana.get("activa", True)
+        qr_campanas.update_one(
+            {"_id": campana["_id"]},
+            {"$set": {"activa": nuevo_estado}}
+        )
+        flash("Estado de la campaña actualizado correctamente.", "success")
+    else:
+        flash("La campaña no existe.", "error")
     return redirect(url_for("admin_qr"))
 
 
