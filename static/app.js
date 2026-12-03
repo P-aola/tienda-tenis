@@ -1,4 +1,39 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const cartDrawer = document.getElementById('cartDrawer');
+    const cartBackdrop = document.getElementById('cartBackdrop');
+    const cartTrigger = document.getElementById('cartTrigger');
+    const cartClose = document.getElementById('cartClose');
+
+    function abrirCarrito() {
+        if (cartDrawer) {
+            cartDrawer.classList.add('open');
+            cartDrawer.setAttribute('aria-hidden', 'false');
+        }
+        if (cartBackdrop) {
+            cartBackdrop.removeAttribute('hidden');
+        }
+    }
+
+    function cerrarCarrito() {
+        if (cartDrawer) {
+            cartDrawer.classList.remove('open');
+            cartDrawer.setAttribute('aria-hidden', 'true');
+        }
+        if (cartBackdrop) {
+            cartBackdrop.setAttribute('hidden', '');
+        }
+    }
+
+    if (cartTrigger) {
+        cartTrigger.addEventListener('click', abrirCarrito);
+    }
+    if (cartClose) {
+        cartClose.addEventListener('click', cerrarCarrito);
+    }
+    if (cartBackdrop) {
+        cartBackdrop.addEventListener('click', cerrarCarrito);
+    }
+
     // Manejador para agregar productos al carrito desde los botones del catálogo
     document.addEventListener('click', async function(e) {
         const btn = e.target.closest('[data-add-cart]');
@@ -19,7 +54,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (cartCountElem) {
                     cartCountElem.textContent = datos.count;
                 }
-                // Si tienes un cajón de carrito abierto, opcionalmente puedes refrescarlo aquí
+                const drawerCount = document.getElementById('drawerCount');
+                if (drawerCount) {
+                    drawerCount.textContent = datos.count;
+                }
+                const drawerSubtotal = document.getElementById('drawerSubtotal');
+                if (drawerSubtotal && datos.subtotal !== undefined) {
+                    drawerSubtotal.textContent = `$${datos.subtotal.toFixed(2)} MXN`;
+                }
+
+                // Abrir el carrito automáticamente al agregar el producto
+                abrirCarrito();
             } else {
                 alert(datos.message || "No se pudo agregar el producto.");
             }
@@ -28,7 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Control de tema claro / oscuro (si aplica en tu interfaz)
+    // Control de tema claro / oscuro
     const themeToggle = document.getElementById('themeToggle');
     if (themeToggle) {
         themeToggle.addEventListener('click', () => {
