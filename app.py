@@ -728,6 +728,44 @@ def canjear_qr(token):
     if not csrf_enviado or not csrf_guardado or not secrets.compare_digest(csrf_enviado, csrf_guardado):
         abort(400, description="La sesión del canje expiró. Vuelve a escanear el QR.")
 
+    campana = qr_campanas.find_one({"token": token})
+    if not campana or not campana.get("activa", True):
+        return render_template("qr_no_valido.html", inicio_url=url_for("index")), 404
+
+    producto = productos.find_one({"_id": campana["producto_id"]})
+    if not producto:
+        return render_template("qr_no_valido.html", inicio_url=url_for("index")), 404
+
+    visitante_id = asegurar_identidad_visitante()
+    
+    canjes = campana.get("canjes", [])
+    canje_previo = next((c for c in canjes if c.get("visitante_id") == visitante_id), None)
+    if canje_previo:
+        return render_template("qr_canjeado.html", producto=producto, campana=campana, canje=canje_previo, repetido=True)
+
+    if int(campana.get("canjeos", 0)) >= int(campana.get("max_canjeos", 1)):
+        return render_template("qr_usado.html", inicio_url=url_for("index"), campana=campana), 410
+
+    codigo_descuento = f"DESC-{secrets.token_hex(3).upper()}"
+    nuevo_canje = {
+        "visitante_id": visitante_id,
+        "codigo_descuento": codigo_descuento,
+        "canjeado_en": ahora_utc()
+    }
+
+    resultado = qr_campanas.update_one(
+        {"token": token, "canjeos": {"$lt": campana.get("max_canjeos", 1)}},
+        {"$inc": {"canjeos": 1}, "$push": {"canjes": nuevo_canje}}
+    )
+
+    if resultado.modified_count == 0:
+        return render_template("qr_usado.html", inicio_url=url_for("index"), campana=campana), 410
+
+    producto["es_limitado"] = es_tenis_limitado(producto)
+    producto["edicion_limitada"] = producto["es_limitado"]
+    
+    return render_template("qr_canjeado.html", producto=producto, campana=campana, canje=nuevo_canje, repetido=False)
+
 
 # =====================================================
 # RUTAS DE ADMINISTRADOR (LOGIN / QR / LOGOUT)
