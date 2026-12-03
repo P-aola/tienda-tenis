@@ -732,3 +732,55 @@ def canjear_qr(token):
     csrf_guardado = session.get("csrf_qr", "")
     if not csrf_enviado or not csrf_guardado or not secrets.compare_digest(csrf_enviado, csrf_guardado):
         abort(400, description="La sesión del canje expiró. Vuelve a escanear el QR.")
+        # =====================================================
+# RUTAS DE ADMINISTRADOR (LOGIN / QR / LOGOUT)
+# =====================================================
+
+@app.route("/admin/login", methods=["GET", "POST"])
+def admin_login():
+    if es_admin():
+        return redirect(url_for("admin_qr"))
+    
+    if request.method == "POST":
+        usuario = request.form.get("username", "").strip()
+        password = request.form.get("password", "").strip()
+        
+        admin_username = os.getenv("ADMIN_USERNAME", "paolaloli").strip()
+        admin_password = os.getenv("ADMIN_PASSWORD", "9").strip()
+        
+        if usuario == admin_username and password == admin_password:
+            session["admin_authenticated"] = True
+            session["admin_user"] = admin_username
+            flash("Sesión de administrador iniciada correctamente.", "success")
+            destino = request.args.get("next") or url_for("admin_qr")
+            return redirect(destino)
+        else:
+            flash("Usuario o contraseña de administrador incorrectos.", "error")
+            
+    return render_template("admin_login.html", csrf_token=obtener_csrf_login())
+
+
+@app.route("/admin/logout", methods=["POST"])
+@admin_required
+def admin_logout():
+    validar_csrf_admin()
+    session.pop("admin_authenticated", None)
+    session.pop("admin_user", None)
+    flash("Has cerrado sesión como administrador.", "success")
+    return redirect(url_for("index"))
+
+
+@app.route("/admin/qr")
+@admin_required
+def admin_qr():
+    campanas = list(qr_campanas.find().sort("created_at", DESCENDING))
+    for c in campanas:
+        c["id_str"] = str(c["_id"])
+        c["url_publica"] = url_publica_qr(c["token"])
+        c["qr_data_url"] = generar_qr_data_url(c["url_publica"])
+    
+    lista_productos = list(productos.find().sort("nombre", 1))
+    for p in lista_productos:
+        p["id_str"] = str(p["_id"])
+        
+    return render_template("admin_qr.html", campanas=campanas, productos=lista_productos, csrf_token=obtener_csrf_admin())
