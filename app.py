@@ -49,8 +49,6 @@ elif DATABASE_MODE == "mongo":
 elif IS_RENDER and MONGO_URI and not PLACEHOLDER_URI:
     LOCAL_MODE = False
 else:
-    # En una computadora local, auto significa SQLite aunque exista una URI de
-    # Atlas en un .env antiguo. Para probar Atlas explícitamente usa DATABASE_MODE=mongo.
     if IS_RENDER and (not MONGO_URI or PLACEHOLDER_URI):
         raise RuntimeError("Render no tiene MONGO_URI real. Configura Atlas y DATABASE_MODE=mongo.")
     LOCAL_MODE = True
@@ -58,7 +56,6 @@ else:
 secret_key = os.getenv("SECRET_KEY", "").strip()
 if not secret_key:
     if LOCAL_MODE:
-        # Clave de desarrollo fija para que las sesiones locales sobrevivan reinicios.
         secret_key = "ecostore-local-only-secret-change-before-deploy-2026"
     else:
         raise RuntimeError("Falta SECRET_KEY en Render. Genera una clave privada y agrégala a Environment.")
@@ -112,7 +109,6 @@ try:
 
     reservas.create_index("vence_en")
 
-    # Los tokens promocionales pertenecen a qr_campanas, no a productos.
     qr_campanas.create_index("token", unique=True, name="qr_campaign_token_unique")
     qr_campanas.create_index([("created_at", DESCENDING)], name="qr_campaign_created_idx")
     ordenes.create_index("ticket_token", unique=True, name="order_ticket_token_unique")
@@ -206,7 +202,6 @@ def obtener_reserva_id():
 
 
 def asegurar_identidad_visitante():
-    """Identificador anónimo de sesión para registrar quién ganó el canje."""
     if not session.get("qr_visitante_id"):
         session["qr_visitante_id"] = uuid.uuid4().hex
         session.permanent = True
@@ -214,7 +209,6 @@ def asegurar_identidad_visitante():
 
 
 def obtener_csrf_qr():
-    """Token CSRF para que un sitio externo no pueda consumir el QR por el visitante."""
     if not session.get("csrf_qr"):
         session["csrf_qr"] = secrets.token_urlsafe(32)
         session.permanent = True
@@ -222,7 +216,6 @@ def obtener_csrf_qr():
 
 
 def es_tenis_limitado(producto):
-    """Reconoce el nuevo campo y categorías antiguas que ya decían 'limitado'."""
     if bool((producto or {}).get("edicion_limitada", False)):
         return True
     categoria = str((producto or {}).get("categoria", "")).strip().lower()
@@ -234,7 +227,6 @@ def campana_agotada(campana):
 
 
 def url_publica_qr(token):
-    """En local usa el host de pruebas; en producción respeta APP_BASE_URL."""
     ruta = url_for("qr_publico", token=token)
     if not LOCAL_MODE and APP_BASE_URL:
         return f"{APP_BASE_URL}{ruta}"
@@ -242,36 +234,22 @@ def url_publica_qr(token):
 
 
 def validar_url_imagen(url):
-
     url = url.strip()
-
     if not url:
         return ""
-
     if len(url) > 1000:
         abort(400, description="La URL de la imagen es demasiado larga.")
-
     try:
         partes = urlparse(url)
-
         if partes.scheme not in ("http", "https") or not partes.netloc:
-            abort(
-                400,
-                description="La imagen debe tener una URL válida que comience con http:// o https://."
-            )
-
+            abort(400, description="La imagen debe tener una URL válida que comience con http:// o https://.")
     except ValueError:
         abort(400, description="La URL de la imagen no es válida.")
-
     return url
 
 
 def liberar_reservas_vencidas():
     ahora = ahora_utc()
-
-    # One-time compatibility migration: in older releases every item had a
-    # five-minute hold. Convert active holds for regular models into persistent
-    # cart lines and release their stock. Limited editions keep the countdown.
     activas = list(reservas.find({"estado": "activa", "vence_en": {"$gt": ahora}}))
     for item in activas:
         producto = productos.find_one({"_id": item.get("producto_id")})
@@ -300,11 +278,8 @@ def liberar_reservas_vencidas():
     }))
 
     for candidata in vencidas:
-
         with cliente.start_session() as mongo_session:
-
             with mongo_session.start_transaction():
-
                 eliminada = reservas.find_one_and_delete(
                     {
                         "_id": candidata["_id"],
@@ -313,22 +288,15 @@ def liberar_reservas_vencidas():
                     },
                     session=mongo_session
                 )
-
                 if eliminada:
-
                     productos.update_one(
                         {"_id": eliminada["producto_id"]},
-                        {
-                            "$inc": {
-                                "reservadas": -eliminada["cantidad"]
-                            }
-                        },
+                        {"$inc": {"reservadas": -eliminada["cantidad"]}},
                         session=mongo_session
                     )
 
 
 def reservar_unidad(producto_id, reserva_id):
-    """Add one unit to cart. Only limited editions hold stock for five minutes."""
     oid = ObjectId(producto_id)
     producto_actual = productos.find_one({"_id": oid})
     if not producto_actual:
@@ -343,16 +311,12 @@ def reservar_unidad(producto_id, reserva_id):
     disponibles = int(producto_actual.get("existencias", 0)) - int(producto_actual.get("reservadas", 0))
     hold_legacy = bool((item_actual or {}).get("stock_reservado", (item_actual or {}).get("estado") == "activa"))
 
-    # For an old regular-model reservation, its own hold is included in `reservadas`.
-    # It can be converted into a normal cart line without losing the user's place.
     extra_quantity = 0 if limitado or hold_legacy else cantidad_actual
     if disponibles - extra_quantity <= 0:
         return False, "No quedan unidades disponibles para agregar."
 
     if limitado:
         vence = ahora + timedelta(minutes=DURACION_RESERVA_MINUTOS)
-        # If an item was already in the regular cart and the admin later marks it
-        # limited, reserve its existing quantity plus the new unit in one atomic step.
         unidades_a_apartar = 1 if hold_legacy else cantidad_actual + 1
         with cliente.start_session() as mongo_session:
             with mongo_session.start_transaction():
@@ -376,8 +340,6 @@ def reservar_unidad(producto_id, reserva_id):
                 )
         return True, "Edición limitada apartada por 5 minutos. Confirma tu pedido antes de que termine el contador."
 
-    # Convert any legacy five-minute hold for a now-regular model into a normal
-    # cart line, returning its held quantity to the available inventory.
     if item_actual and hold_legacy:
         with cliente.start_session() as mongo_session:
             with mongo_session.start_transaction():
@@ -393,7 +355,6 @@ def reservar_unidad(producto_id, reserva_id):
                 )
         return True, "El modelo ya no es limitado: se agregó sin temporizador."
 
-    # Regular models stay in the cart without a temporary stock hold.
     reservas.update_one(
         {"reserva_id": reserva_id, "producto_id": oid},
         {"$inc": {"cantidad": 1}, "$set": {
@@ -467,16 +428,11 @@ def generar_qr_data_url(contenido):
 # =====================================================
 
 def leer_formulario(datos=None):
-
     if datos is None:
         datos = request.form
 
     campos = ("nombre", "categoria", "estado")
-
-    if any(
-        not isinstance(datos.get(c, ""), str)
-        for c in campos
-    ):
+    if any(not isinstance(datos.get(c, ""), str) for c in campos):
         abort(400, description="Los campos deben contener texto.")
 
     nombre = datos.get("nombre", "").strip()
@@ -484,16 +440,10 @@ def leer_formulario(datos=None):
     estado = datos.get("estado", "").strip()
 
     if not nombre or not categoria or not estado:
-        abort(
-            400,
-            description="Completa nombre, categoría y estado."
-        )
+        abort(400, description="Completa nombre, categoría y estado.")
 
     if len(nombre) > 80 or len(categoria) > 20:
-        abort(
-            400,
-            description="Máximo: nombre 80 y categoría 20."
-        )
+        abort(400, description="Máximo: nombre 80 y categoría 20.")
 
     if estado not in ["Disponible", "Agotado"]:
         abort(400, description="Selecciona un estado válido.")
@@ -507,7 +457,6 @@ def leer_formulario(datos=None):
         abort(400, description="Las existencias no pueden ser negativas.")
 
     imagen = datos.get("imagen", "")
-
     if not isinstance(imagen, str):
         abort(400, description="La imagen debe ser una URL de texto.")
 
@@ -534,22 +483,17 @@ def leer_formulario(datos=None):
 
 
 def buscar_producto_tienda(id):
-
     if not ObjectId.is_valid(id):
         abort(404, description="La clave del producto no es válida.")
 
-    prod = productos.find_one({
-        "_id": ObjectId(id)
-    })
-
+    prod = productos.find_one({"_id": ObjectId(id)})
     if prod is None:
         abort(404, description="Este producto ya no existe.")
-
     return prod
 
 
 # =====================================================
-# CATÁLOGO PRINCIPAL (QR PROMOCIONALES ADMINISTRADOS POR SEPARADO)
+# RUTAS PRINCIPALES
 # =====================================================
 
 @app.route("/")
@@ -567,6 +511,31 @@ def index():
             "producto_id": producto["_id"], "activa": True
         })
     return render_template("index.html", productos=lista_productos)
+
+
+@app.route("/producto/<id>")
+def ver_detalle(id):
+    liberar_reservas_vencidas()
+    producto = buscar_producto_tienda(id)
+    producto["id_str"] = str(producto["_id"])
+    producto["disponibles"] = 0 if producto.get("estado") == "Agotado" else max(
+        0, int(producto.get("existencias", 0)) - int(producto.get("reservadas", 0))
+    )
+    producto["edicion_limitada"] = es_tenis_limitado(producto)
+    producto["precio"] = round(float(producto.get("precio", 1299.00)), 2)
+    return render_template("detalle.html", producto=producto)
+
+
+@app.route("/carrito")
+def ver_carrito():
+    liberar_reservas_vencidas()
+    resumen = resumen_carrito_actual()
+    return render_template("carrito.html", **resumen, csrf_token=obtener_csrf_checkout())
+
+
+@app.route("/ayuda")
+def ayuda():
+    return render_template("ayuda.html")
 
 
 # =====================================================
@@ -592,36 +561,19 @@ def agregar():
 @app.route("/editar/<id>", methods=["GET", "POST"])
 @admin_required
 def editar(id):
-
     prod = buscar_producto_tienda(id)
     prod["edicion_limitada"] = es_tenis_limitado(prod)
 
     if request.method == "POST":
-
         validar_csrf_admin()
         datos = leer_formulario()
-
-        datos["existencias"] = max(
-            prod.get("existencias", 0),
-            datos["existencias"]
-        )
-
+        datos["existencias"] = max(prod.get("existencias", 0), datos["existencias"])
         datos["reservadas"] = prod.get("reservadas", 0)
-
-        productos.update_one(
-            {"_id": prod["_id"]},
-            {"$set": datos}
-        )
-
+        productos.update_one({"_id": prod["_id"]}, {"$set": datos})
         flash("Producto actualizado correctamente.", "success")
-
         return redirect(url_for("index"))
 
-    return render_template(
-        "editar.html",
-        producto=prod,
-        csrf_token=obtener_csrf_admin()
-    )
+    return render_template("editar.html", producto=prod, csrf_token=obtener_csrf_admin())
 
 
 # =====================================================
@@ -631,28 +583,19 @@ def editar(id):
 @app.route("/eliminar/<id>", methods=["POST"])
 @admin_required
 def eliminar(id):
-
     validar_csrf_admin()
     prod = buscar_producto_tienda(id)
-
     if prod.get("reservadas", 0) > 0:
-        flash(
-            "No puedes eliminar un producto que tiene reservas activas.",
-            "error"
-        )
+        flash("No puedes eliminar un producto que tiene reservas activas.", "error")
         return redirect(url_for("index"))
 
-    productos.delete_one({
-        "_id": prod["_id"]
-    })
-
+    productos.delete_one({"_id": prod["_id"]})
     flash("Producto eliminado correctamente.", "success")
-
     return redirect(url_for("index"))
 
 
 # =====================================================
-# RESERVAR PRODUCTOS (SOPORTA GET Y POST)
+# RESERVAR PRODUCTOS Y CARRITO
 # =====================================================
 
 @app.post("/carrito/agregar/<id>")
@@ -674,7 +617,6 @@ def api_carrito():
 
 @app.route("/reservar/<id>", methods=["GET", "POST"])
 def reservar(id):
-    """Compatibilidad con botones anteriores; ahora todos agregan al carrito."""
     if request.method == "POST":
         return carrito_agregar(id)
     if not ObjectId.is_valid(id):
@@ -690,7 +632,6 @@ def reservar(id):
 
 @app.get("/qr/<token>")
 def qr_publico(token):
-    """Muestra la promoción asociada al QR, si todavía tiene lugares de canje."""
     campana = qr_campanas.find_one({"token": token})
     if not campana or not campana.get("activa", True):
         return render_template("qr_no_valido.html", inicio_url=url_for("index")), 404
@@ -700,39 +641,29 @@ def qr_publico(token):
         return render_template("qr_no_valido.html", inicio_url=url_for("index")), 404
 
     visitante_id = asegurar_identidad_visitante()
-    canje_previo = next((
-        canje for canje in campana.get("canjes", [])
-        if canje.get("visitante_id") == visitante_id
-    ), None)
+    canje_previo = next((canje for canje in campana.get("canjes", []) if canje.get("visitante_id") == visitante_id), None)
     if canje_previo:
-        return render_template(
-            "qr_canjeado.html", producto=producto, campana=campana,
-            canje=canje_previo, repetido=True
-        )
+        return render_template("qr_canjeado.html", producto=producto, campana=campana, canje=canje_previo, repetido=True)
 
     if campana_agotada(campana):
-        return render_template(
-            "qr_usado.html", inicio_url=url_for("index"), campana=campana
-        ), 410
+        return render_template("qr_usado.html", inicio_url=url_for("index"), campana=campana), 410
 
     producto["es_limitado"] = es_tenis_limitado(producto)
     producto["edicion_limitada"] = producto["es_limitado"]
     restantes = max(0, int(campana.get("max_canjeos", 1)) - int(campana.get("canjeos", 0)))
     csrf_token = obtener_csrf_qr()
-    return render_template(
-        "qr_canjear.html", producto=producto, campana=campana,
-        token=token, csrf_token=csrf_token, restantes=restantes
-    )
+    return render_template("qr_canjear.html", producto=producto, campana=campana, token=token, csrf_token=csrf_token, restantes=restantes)
 
 
 @app.post("/qr/<token>/canjear")
 def canjear_qr(token):
-    """Canje con contador global y límite atómico de personas en MongoDB."""
     csrf_enviado = request.form.get("csrf_token", "")
     csrf_guardado = session.get("csrf_qr", "")
     if not csrf_enviado or not csrf_guardado or not secrets.compare_digest(csrf_enviado, csrf_guardado):
         abort(400, description="La sesión del canje expiró. Vuelve a escanear el QR.")
-        # =====================================================
+
+
+# =====================================================
 # RUTAS DE ADMINISTRADOR (LOGIN / QR / LOGOUT)
 # =====================================================
 
