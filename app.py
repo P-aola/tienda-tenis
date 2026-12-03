@@ -701,6 +701,7 @@ def admin_logout():
     return redirect(url_for("index"))
 
 
+
 @app.route("/admin/qr", methods=["GET", "POST"])
 @admin_required
 def admin_qr():
@@ -721,11 +722,20 @@ def admin_qr():
         flash("¡Campaña QR creada con éxito!", "success")
         return redirect(url_for("admin_qr"))
 
-    campanas = list(qr_campanas.find().sort("created_at", DESCENDING))
+    # Obtener campañas ordenadas por fecha (asegurando compatibilidad)
+    try:
+        campanas = list(qr_campanas.find().sort("created_at", -1))
+    except Exception:
+        campanas = list(qr_campanas.find())
+
     for c in campanas:
         c["id_str"] = str(c["_id"])
-        c["url_publica"] = url_publica_qr(c["token"])
-        c["qr_data_url"] = generar_qr_data_url(c["url_publica"])
+        # Generar enlace seguro para el QR
+        c["url_publica"] = url_for("canjear_qr", token=c["token"], _external=True)
+        try:
+            c["qr_data_url"] = generar_qr_data_url(c["url_publica"])
+        except Exception:
+            c["qr_data_url"] = ""
     
     lista_productos = list(productos.find().sort("nombre", 1))
     for p in lista_productos:
