@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#101322">
+  <meta http-equiv="refresh" content="5;url={{ inicio_url }}">
+  <title>Promoción agotada · Sneaker Store</title>
+  <style>
+    *{box-sizing:border-box}body{min-height:100vh;margin:0;padding:22px;display:grid;place-items:center;background:radial-gradient(circle at 50% 10%,#30345c,#111522 54%,#090c14);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#f7f7fb}.card{width:min(490px,100%);padding:38px 28px;text-align:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);border-radius:25px;box-shadow:0 24px 80px rgba(0,0,0,.32);backdrop-filter:blur(15px)}.icon{width:76px;height:76px;margin:0 auto 22px;display:grid;place-items:center;border-radius:23px;background:rgba(255,87,87,.14);border:1px solid rgba(255,132,132,.35);color:#ff9f9f;font-size:38px}.tag{font-size:10px;letter-spacing:.2em;color:#ffaaaa;font-weight:900}.card h1{font-size:clamp(27px,6vw,37px);margin:12px 0}.card p{color:#c1c5d4;line-height:1.7}.count{margin:21px 0 16px;color:#aeb4c9;font-size:12px}.bar{height:4px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff6a74,#bd81ff);transform-origin:left;animation:wait 5s linear forwards}@keyframes wait{to{transform:scaleX(0)}}a{display:block;padding:14px;border-radius:13px;text-decoration:none;background:#e7e6ff;color:#25234a;font-weight:850}.brand{margin-top:20px;color:#858ca4;font-size:10px;letter-spacing:.18em}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="icon">▦</div>
+    <div class="tag">PROMOCIÓN QR</div>
+    <h1>Este QR ya no tiene canjes disponibles</h1>
+    <p>La promoción alcanzó el límite de {{ campana.canjeos if campana else 0 }} persona(s) permitido por el administrador. Ya no se pueden reclamar más descuentos con este código.</p>
+    <div class="count">Volviendo al catálogo en <strong id="seconds">5</strong> segundos…</div>
+    <div class="bar"><i></i></div>
+    <a href="{{ inicio_url }}">Ir al inicio ahora</a>
+    <div class="brand">SNEAKER STORE · MONGODB ATLAS</div>
+  </main>
+  <script>let remaining=5;const output=document.getElementById('seconds');const timer=setInterval(()=>{remaining=Math.max(0,remaining-1);output.textContent=remaining;if(remaining===0){clearInterval(timer);window.location.replace({{ inicio_url|tojson }});}},1000);</script>
+</body>
+</html>

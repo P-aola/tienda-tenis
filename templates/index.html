@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Colección · PAOLA SNEAKERS{% endblock %}
+{% block contenido %}
+<section class="collection-heading">
+  <div class="collection-overline"><span class="live-dot"></span> DROP 2026 <span class="overline-divider">/</span> CURATED COLLECTION</div>
+  <div class="collection-title-row"><div><h1>Encuentra tu <em>par.</em></h1><p>Piezas seleccionadas para todos los días y drops que no se repiten.</p></div><div class="collection-side-note"><span>01—05</span><small>THE ROTATION<br>STARTS HERE</small></div></div>
+  <div class="collection-bottom-line"><span>{{ productos|length }} MODELOS EN CATÁLOGO</span><span>MXN · PRECIOS DE TIENDA</span></div>
+</section>
+
+<section class="catalog-toolbar">
+  <div class="catalog-tabs"><span class="catalog-tab active">Todos los pares</span><span class="catalog-tab limited-tab">♛ Limited drops</span></div>
+  <label class="search-box"><span>⌕</span><input id="productSearch" type="search" placeholder="Buscar modelo o categoría…" autocomplete="off"></label>
+  {% if es_admin %}<a class="button button-dark admin-add" href="{{ url_for('agregar') }}">＋ Añadir modelo</a>{% endif %}
+</section>
+
+<section id="productGrid" class="product-grid">
+{% for producto in productos %}
+  <article class="product-card {% if producto.edicion_limitada %}limited-product{% endif %}" data-product-card data-name="{{ producto.nombre|lower }} {{ producto.categoria|lower }}" data-limited="{{ '1' if producto.edicion_limitada else '0' }}">
+    <a class="product-visual" href="{{ url_for('ver_detalle', id=producto._id|string) }}">
+      {% if producto.imagen %}<img src="{{ producto.imagen }}" alt="{{ producto.nombre }}" loading="lazy">{% else %}<div class="shoe-art"><span class="shoe-orbit orbit-a"></span><span class="shoe-orbit orbit-b"></span><span class="shoe-glyph">👟</span><small>PAOLA / SELECT</small></div>{% endif %}
+      {% if producto.edicion_limitada %}<span class="drop-label">♛ LIMITED DROP</span>{% else %}<span class="drop-label standard-label">THE ROTATION</span>{% endif %}
+      <span class="visual-index">PS—{{ '%02d'|format(loop.index) }}</span>
+    </a>
+    <div class="product-info">
+      <div class="product-meta"><span>{{ producto.categoria }}</span><span class="stock-dot {% if producto.disponibles == 0 %}out{% endif %}">{% if producto.disponibles > 0 %}{{ producto.disponibles }} DISPONIBLES{% else %}SOLD OUT{% endif %}</span></div>
+      <a class="product-name-link" href="{{ url_for('ver_detalle', id=producto._id|string) }}"><h2>{{ producto.nombre }}</h2></a>
+      <div class="product-buy-row"><strong class="product-price">${{ '%.2f'|format(producto.precio) }} <small>MXN</small></strong><button type="button" class="add-cart-button" data-add-cart="{{ producto._id|string }}" {% if producto.disponibles <= 0 %}disabled{% endif %} aria-label="Agregar {{ producto.nombre }} al carrito">{% if producto.disponibles > 0 %}<span>＋</span>{% else %}—{% endif %}</button></div>
+      {% if es_admin %}<div class="admin-product-links"><a href="{{ url_for('editar', id=producto._id|string) }}">Editar</a><form method="POST" action="{{ url_for('eliminar', id=producto._id|string) }}" onsubmit="return confirm('¿Eliminar este modelo?')"><input type="hidden" name="csrf_token" value="{{ csrf_admin_global }}"><button type="submit">Eliminar</button></form><span>{{ producto.campanas_activas }} QR activos</span></div>{% endif %}
+    </div>
+  </article>
+{% else %}
+  <div class="catalog-empty"><span>✳</span><h2>La colección está por llegar.</h2><p>Vuelve pronto para descubrir nuevos drops.</p></div>
+{% endfor %}
+</section>
+<div id="noResults" class="no-results" hidden>No encontramos modelos con esa búsqueda.</div>
+{% endblock %}

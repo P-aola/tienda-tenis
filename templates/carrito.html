@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Tu carrito · PAOLA SNEAKERS{% endblock %}
+{% block contenido %}
+<section class="checkout-heading"><div class="eyebrow">PAOLA SNEAKERS / CHECKOUT</div><h1>Tu selección<span>.</span></h1><p>Revisa tus pares y confirma el pedido antes de terminar.</p></section>
+{% if productos %}
+<div class="checkout-layout">
+  <section class="checkout-items">
+    <div class="checkout-section-title"><div><span class="eyebrow">01 / PRODUCTOS</span><h2>En tu carrito <span>{{ productos|length }}</span></h2></div><a href="{{ url_for('index') }}" class="continue-link">Seguir explorando ↗</a></div>
+    {% for item in productos %}
+    <article class="checkout-item">
+      <div class="checkout-item-visual">{% if item.imagen %}<img src="{{ item.imagen }}" alt="{{ item.nombre }}">{% else %}<span>👟</span>{% endif %}</div>
+      <div class="checkout-item-main"><div class="checkout-item-tags"><span>{{ item.categoria }}</span>{% if item.es_limitado %}<b class="limited-tag">♛ EDICIÓN LIMITADA</b>{% else %}<b class="regular-tag">STOCK REGULAR</b>{% endif %}</div><h3>{{ item.nombre }}</h3><p>{{ item.cantidad }} par(es) · ${{ '%.2f'|format(item.precio) }} MXN c/u</p>
+        {% if item.stock_reservado and item.vence_iso %}<div class="item-expiry"><span class="timer-pulse"></span> APARTADO · TIEMPO PARA CONFIRMAR <b data-expire-at="{{ item.vence_iso }}">05:00</b></div>{% else %}<div class="item-no-expiry">✓ En carrito · sin temporizador</div>{% endif %}
+      </div>
+      <div class="checkout-item-end"><strong>${{ '%.2f'|format(item.total) }}</strong><form method="POST" action="{{ url_for('carrito_eliminar', producto_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="remove-item">Quitar ×</button></form></div>
+    </article>
+    {% endfor %}
+    <div class="checkout-note"><span>✳</span><div><b>Sobre las ediciones limitadas</b><p>Solo los drops limitados apartan existencias durante 5 minutos. Confirma tu pedido antes de que el contador llegue a cero; si vence, ese par se libera automáticamente.</p></div></div>
+  </section>
+  <aside class="checkout-summary">
+    <div class="eyebrow">02 / RESUMEN</div><h2>Finalizar pedido</h2>
+    <div class="summary-line"><span>Subtotal</span><b>${{ '%.2f'|format(subtotal) }} MXN</b></div>
+    <div class="summary-line"><span>Envío</span><b>Por confirmar</b></div>
+    <div class="summary-total"><span>Total del pedido</span><strong>${{ '%.2f'|format(subtotal) }} <small>MXN</small></strong></div>
+    <form method="POST" action="{{ url_for('finalizar_compra') }}" class="checkout-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Nombre para el ticket<input name="nombre_cliente" maxlength="90" required placeholder="Tu nombre"></label>
+      <label>Correo (opcional)<input type="email" name="correo_cliente" maxlength="140" placeholder="tu@correo.com"></label>
+      <button type="submit" class="button button-primary confirm-order-button">Confirmar pedido <span>↗</span></button>
+    </form>
+    <p class="checkout-payment-note">Este checkout registra el pedido y actualiza el inventario. No procesa cobros con tarjeta; el pago se coordina con la tienda.</p>
+    <div class="secure-note">⌑ <span>Al confirmar se genera un ticket digital único con QR.</span></div>
+  </aside>
+</div>
+{% else %}
+<section class="empty-cart-page"><div class="empty-cart-art">⌑</div><span class="eyebrow">NO ITEMS YET</span><h2>Tu carrito está en blanco.</h2><p>Los pares que agregues aparecerán aquí. Las ediciones limitadas mostrarán su tiempo restante.</p><a href="{{ url_for('index') }}" class="button button-primary">Explorar colección ↗</a></section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const timers=[...document.querySelectorAll('[data-expire-at]')];
+  function tick(){let expired=false;for(const el of timers){const remaining=new Date(el.dataset.expireAt).getTime()-Date.now();if(remaining<=0){el.textContent='EXPIRADO';expired=true;continue;}const mins=Math.floor(remaining/60000);const secs=Math.floor((remaining%60000)/1000);el.textContent=String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0');if(remaining<60000)el.classList.add('urgent');}if(expired)setTimeout(()=>location.reload(),1100);}
+  tick();setInterval(tick,500);
+})();
+</script>
+{% endblock %}

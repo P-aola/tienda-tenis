@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Descuento QR · {{ producto.nombre }}{% endblock %}
+{% block contenido %}
+<section class="tarjeta qr-flow-card">
+  <div class="qr-flow-symbol">▦</div>
+  <span class="etiqueta">PROMOCIÓN SNEAKER STORE</span>
+  <h1>Desbloquea tu descuento</h1>
+  <p class="qr-flow-lead">Este código tiene una cantidad limitada de canjes. Confirma para obtener tu cupón personal de descuento.</p>
+  <div class="qr-product-preview">
+    {% if producto.imagen %}<img src="{{ producto.imagen }}" alt="{{ producto.nombre }}">{% else %}<div class="qr-product-placeholder">👟</div>{% endif %}
+    <div><span>{{ producto.categoria }}{% if producto.get('edicion_limitada') or 'limitad' in producto.get('categoria', '')|lower %} · EDICIÓN LIMITADA{% endif %}</span><h2>{{ producto.nombre }}</h2><small>{{ producto.estado }} · {{ producto.existencias }} unidades</small></div>
+  </div>
+  <div class="qr-discount-panel"><strong>{{ campana.descuento_porcentaje }}% DE DESCUENTO</strong><span>Para este modelo de tenis</span></div>
+  <div class="qr-capacity"><b>{{ restantes }}</b><span>de {{ campana.max_canjeos }} canjes disponibles</span></div>
+  <div class="qr-warning"><strong>Importante</strong><p>Al confirmar, se reservará uno de los {{ campana.max_canjeos }} descuentos disponibles. Cada visitante puede reclamar este QR una sola vez. Al agotarse el cupo, el código dejará de aceptar canjes.</p></div>
+  <form method="POST" action="{{ url_for('canjear_qr', token=token) }}" onsubmit="const b=this.querySelector('button');b.disabled=true;b.textContent='Confirmando descuento…';">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="boton boton-primario qr-redeem-button" type="submit">Obtener mi {{ campana.descuento_porcentaje }}% →</button>
+  </form>
+  <a class="qr-back-link" href="{{ url_for('index') }}">Volver al catálogo</a>
+</section>
+<style>
+.qr-flow-card{max-width:590px;margin:34px auto;padding:clamp(22px,5vw,38px);text-align:center;border:1px solid rgba(119,91,181,.2);box-shadow:0 18px 60px rgba(37,25,74,.1)}.qr-flow-symbol{width:66px;height:66px;margin:0 auto 18px;display:grid;place-items:center;border-radius:20px;background:linear-gradient(145deg,#e9e2ff,#f8f5ff);color:#6741a5;font-size:39px}.qr-flow-card h1{margin:12px 0;font-size:clamp(27px,5vw,38px)}.qr-flow-lead{max-width:450px;margin:0 auto 22px;color:#626477;line-height:1.7}.qr-product-preview{display:flex;align-items:center;gap:16px;text-align:left;padding:13px;border-radius:16px;background:#f7f7fb;border:1px solid #e8e8ef;margin:20px 0}.qr-product-preview img,.qr-product-placeholder{width:88px;height:88px;flex:0 0 88px;object-fit:cover;border-radius:12px;background:#fff}.qr-product-placeholder{display:grid;place-items:center;font-size:46px}.qr-product-preview span{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#7661a1}.qr-product-preview h2{margin:4px 0;font-size:18px}.qr-product-preview small{color:#777}.qr-discount-panel{display:grid;gap:4px;padding:20px;border-radius:16px;background:linear-gradient(135deg,#0f5e6d,#103f49);color:white}.qr-discount-panel strong{font-size:32px}.qr-discount-panel span{font-size:12px;color:#d5eeee}.qr-capacity{display:flex;justify-content:center;align-items:center;gap:9px;margin:18px 0;color:#53626a}.qr-capacity b{font-size:30px;color:#176343}.qr-capacity span{font-size:12px}.qr-warning{padding:14px 16px;border-radius:13px;background:#fff8e9;border:1px solid #f1dcae;text-align:left;color:#75551e;margin:20px 0}.qr-warning p{margin:5px 0 0;font-size:13px;line-height:1.55}.qr-redeem-button{width:100%;padding:14px;font-size:16px}.qr-redeem-button:disabled{opacity:.6;cursor:wait}.qr-back-link{display:inline-block;margin-top:16px;color:#777;text-decoration:none;font-size:13px}.qr-back-link:hover{text-decoration:underline}
+</style>
+{% endblock %}

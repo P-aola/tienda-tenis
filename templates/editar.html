@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Editar tenis · Sneaker Store{% endblock %}
+{% block contenido %}
+<section class="admin-form-page">
+  <div class="admin-form-header"><span class="etiqueta">INVENTARIO ADMINISTRATIVO</span><h1>Editar tenis</h1><p>Actualiza el modelo, sus existencias y si pertenece a una edición limitada.</p></div>
+  <form method="POST" action="{{ url_for('editar', id=producto._id) }}" class="registro admin-product-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Modelo de tenis<input type="text" id="nombre" name="nombre" value="{{ producto.nombre }}" required maxlength="80"></label>
+    <div class="admin-field-grid"><label>Categoría / estilo<input type="text" id="categoria" name="categoria" value="{{ producto.categoria }}" required maxlength="20"></label><label>Estado<select id="estado" name="estado" required>{% for opcion in ['Disponible','Agotado'] %}<option value="{{ opcion }}" {% if producto.get('estado') == opcion %}selected{% endif %}>{{ opcion }}</option>{% endfor %}</select></label></div>
+    <div class="admin-field-grid"><label>Precio (MXN)<input type="number" name="precio" min="1" max="1000000" step="0.01" value="{{ '%.2f'|format(producto.get('precio', 1299)) }}" required></label><label>Existencias<input type="number" name="existencias" min="{{ producto.get('reservadas', 0) }}" value="{{ producto.get('existencias', 0) }}" required></label></div>
+    <label>URL de imagen<input type="url" name="imagen" value="{{ producto.get('imagen', '') }}" placeholder="https://..."></label>
+    <label class="limited-checkbox"><input type="checkbox" name="edicion_limitada" value="1" {% if producto.get('edicion_limitada') %}checked{% endif %}><span><b>♛ Marcar como edición limitada</b><small>El administrador podrá crear promociones QR específicas para este modelo.</small></span></label>
+    <div class="admin-form-actions"><a class="boton boton-contorno" href="{{ url_for('index') }}">Cancelar</a><button class="boton boton-primario" type="submit">Guardar cambios</button></div>
+  </form>
+</section>
+{% endblock %}

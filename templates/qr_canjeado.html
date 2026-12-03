@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Descuento activado · {{ producto.nombre }}{% endblock %}
+{% block contenido %}
+<section class="tarjeta qr-flow-card qr-success-card">
+  <div class="qr-success-icon">✓</div>
+  <span class="etiqueta">CUPÓN REGISTRADO EN MONGODB ATLAS</span>
+  <h1>{% if repetido %}Tu cupón ya está activo{% else %}¡Descuento desbloqueado!{% endif %}</h1>
+  <p class="qr-flow-lead">Tu descuento del <strong>{{ campana.descuento_porcentaje }}%</strong> para <strong>{{ producto.nombre }}</strong> quedó registrado. {% if repetido %}Este mismo navegador ya había reclamado el cupón; no se descontó otro lugar.{% else %}Presenta tu código al comprar este modelo.{% endif %}</p>
+  <div class="qr-coupon-ticket"><small>TU CÓDIGO PERSONAL</small><strong>{{ canje.codigo_descuento }}</strong><button type="button" class="boton boton-claro" id="copyCoupon">Copiar cupón</button></div>
+  <div class="qr-success-stamp"><strong>{{ campana.descuento_porcentaje }}% OFF · {{ producto.nombre }}</strong><span>{{ campana.canjeos }} de {{ campana.max_canjeos }} descuentos reclamados · {{ (campana.max_canjeos-campana.canjeos) if campana.max_canjeos > campana.canjeos else 0 }} restantes</span></div>
+  <a class="boton boton-primario qr-redeem-button" href="{{ url_for('index') }}">Volver al catálogo</a>
+</section>
+<script>document.getElementById('copyCoupon')?.addEventListener('click',async()=>{const code={{ canje.codigo_descuento|tojson }};try{await navigator.clipboard.writeText(code);document.getElementById('copyCoupon').textContent='Copiado ✓';}catch(_){}});</script>
+<style>.qr-success-card{max-width:590px;margin:36px auto;padding:clamp(24px,5vw,42px);text-align:center;border:1px solid rgba(36,157,99,.24)}.qr-success-icon{width:76px;height:76px;display:grid;place-items:center;margin:0 auto 17px;border-radius:50%;background:#e4f8ed;color:#16814f;font-size:44px;font-weight:900;box-shadow:0 0 0 10px rgba(44,177,113,.08)}.qr-success-card h1{margin:13px 0;font-size:clamp(28px,5vw,38px)}.qr-success-stamp{display:grid;gap:7px;margin:20px 0;padding:18px;border-radius:14px;background:#eefaf3;color:#167b4c}.qr-success-stamp strong{font-size:15px}.qr-success-stamp span{font-size:12px;color:#557867}.qr-coupon-ticket{display:grid;justify-items:center;gap:9px;padding:23px;margin:22px 0;border:1px dashed #87b9aa;border-radius:16px;background:#f5fbf8}.qr-coupon-ticket small{font-size:10px;letter-spacing:.16em;color:#537b6c;font-weight:900}.qr-coupon-ticket strong{font:900 clamp(22px,5vw,32px)/1.2 ui-monospace,monospace;letter-spacing:.08em;color:#176343}.qr-coupon-ticket button{font-size:12px}</style>
+{% endblock %}

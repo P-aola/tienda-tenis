@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Agregar tenis · Sneaker Store{% endblock %}
+{% block contenido %}
+<section class="admin-form-page">
+  <div class="admin-form-header"><span class="etiqueta">INVENTARIO ADMINISTRATIVO</span><h1>Agregar tenis</h1><p>Agrega modelos normales o ediciones limitadas. Los códigos QR promocionales se crean por separado desde el panel QR.</p></div>
+  <form method="POST" action="{{ url_for('agregar') }}" class="registro admin-product-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Modelo de tenis<input id="nombre" name="nombre" required maxlength="80" placeholder="Ejemplo: Air Force 1"></label>
+    <div class="admin-field-grid"><label>Categoría / estilo<input id="categoria" name="categoria" required maxlength="20" placeholder="Urbano"></label><label>Estado<select id="estado" name="estado" required><option value="Disponible">Disponible</option><option value="Agotado">Agotado</option></select></label></div>
+    <div class="admin-field-grid"><label>Precio (MXN)<input type="number" name="precio" min="1" max="1000000" step="0.01" value="1299" required></label><label>Existencias<input type="number" name="existencias" min="0" value="10" required></label></div>
+    <label>URL de imagen<input type="url" name="imagen" placeholder="https://... (opcional)"></label>
+    <label class="limited-checkbox"><input type="checkbox" name="edicion_limitada" value="1"><span><b>♛ Marcar como edición limitada</b><small>Este modelo aparecerá identificado al crear una promoción QR.</small></span></label>
+    <div class="admin-form-actions"><a class="boton boton-contorno" href="{{ url_for('index') }}">Cancelar</a><button class="boton boton-primario" type="submit">Guardar producto</button></div>
+  </form>
+</section>
+{% endblock %}

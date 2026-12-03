@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Acceso administrador · Sneaker Store{% endblock %}
+{% block contenido %}
+<section class="admin-login-wrap">
+  <div class="admin-login-card">
+    <div class="admin-login-icon">♛</div>
+    <span class="etiqueta">ZONA PROTEGIDA</span>
+    <h1>Acceso de administrador</h1>
+    <p>Solo el administrador puede crear códigos QR promocionales, definir cuántas personas pueden canjearlos y administrar tenis limitados.</p>
+    <form method="POST" action="{{ url_for('admin_login', next=request.args.get('next', '')) }}" class="admin-form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Usuario administrador<input name="username" autocomplete="username" required maxlength="80"></label>
+      <label>Contraseña<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="boton boton-primario" type="submit">Entrar al panel →</button>
+    </form>
+    <a class="admin-back-link" href="{{ url_for('index') }}">Volver al catálogo</a>
+    {% if modo_local and admin_password_local_default %}
+    <div class="local-admin-hint"><strong>Acceso de prueba local</strong><span>Usuario: <code>paolaloli</code></span><span>Contraseña: <code>9</code></span><small>Acceso solicitado para tu proyecto. En producción usa una contraseña mucho más segura.</small></div>
+    {% else %}
+    <p class="admin-security-note">Las credenciales se configuran en las variables de entorno ADMIN_USERNAME y ADMIN_PASSWORD.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

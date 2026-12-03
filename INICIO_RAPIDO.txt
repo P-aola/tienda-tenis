@@ -1,0 +1,34 @@
+SNEAKER STORE - INICIO LOCAL SIN MONGODB ATLAS
+
+NO NECESITAS CREAR UNA CUENTA DE ATLAS NI CONFIGURAR MONGO_URI PARA PROBAR.
+
+WINDOWS / POWERSHELL
+1. Abre esta carpeta en Visual Studio Code.
+2. Abre Terminal > Nueva terminal.
+3. Ejecuta: py -m venv .venv
+4. Ejecuta: .venv\Scripts\Activate.ps1
+5. Ejecuta: py -m pip install -r requirements.txt
+6. Ejecuta: py app.py
+7. Abre: http://127.0.0.1:5000
+
+ADMINISTRADOR LOCAL
+Usuario: paolaloli
+Contrasena: 9
+Acceso directo: pulsa el boton con la corona ♛ en el encabezado.
+Tambien puedes abrir: http://127.0.0.1:5000/admin/login
+Despues de entrar, la corona te lleva al panel de administracion.
+
+Al iniciar por primera vez se cargan productos de demostracion, incluyendo tenis limitados.
+Puedes crear, editar y eliminar productos; administrar promociones QR y sus limites de canje; agregar tenis al carrito; confirmar pedidos y emitir tickets QR. Solo las ediciones limitadas tienen reserva de 5 minutos.
+El boton claro/oscuro esta disponible desde cualquier pantalla. En el carrito lateral puedes ajustar su ancho con el control deslizante; el fondo ya no se desenfoca y el ancho elegido se recuerda en este navegador.
+
+Los datos quedan guardados localmente en:
+instance/tienda_tenis.local.sqlite3
+No se envian a MongoDB Atlas ni a Render. Se conservan al cerrar y abrir la aplicacion.
+Para borrar las pruebas y empezar de cero, detén Flask y elimina la carpeta instance.
+
+PUBLICAR DESPUES EN RENDER
+Configura DATABASE_MODE=mongo, MONGO_URI, MONGO_DB, SECRET_KEY,
+ADMIN_USERNAME=paolaloli, ADMIN_PASSWORD=9, APP_BASE_URL y COOKIE_SECURE=true.
+La contraseña 9 es débil; cámbiala antes de hacer pública la tienda.
+No subas .env ni instance/ a GitHub.

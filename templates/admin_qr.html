@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Panel de promociones QR · Sneaker Store{% endblock %}
+{% block contenido %}
+<section class="admin-hero">
+  <div><span class="etiqueta">PANEL EXCLUSIVO · {{ session.get('admin_user', 'ADMIN')|upper }}</span><h1>Promociones <span>QR</span></h1><p>Crea códigos de descuento para modelos normales o ediciones limitadas y decide cuántas personas pueden canjear cada promoción.</p></div>
+  <div class="admin-hero-mark">▦</div>
+</section>
+
+<section class="admin-qr-layout">
+  <div class="admin-create-card">
+    <div class="admin-card-heading"><span class="admin-card-icon">＋</span><div><h2>Crear nuevo QR</h2><p>Solo los códigos creados aquí pueden entregar descuentos.</p></div></div>
+    {% if productos %}
+    <form method="POST" action="{{ url_for('admin_qr') }}" class="admin-form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Tenis al que aplica el descuento
+        <select name="producto_id" required>
+          <option value="">Selecciona un modelo</option>
+          {% for producto in productos %}
+          <option value="{{ producto._id }}">{{ producto.nombre }} · {{ producto.categoria }}{% if producto.edicion_limitada %} · EDICIÓN LIMITADA{% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="admin-field-grid">
+        <label>Descuento (%)<input type="number" name="descuento_porcentaje" min="1" max="90" value="20" required><small>Entre 1% y 90%.</small></label>
+        <label>Personas permitidas<input type="number" name="max_canjeos" min="1" max="10000" value="1" required><small>Máximo 10,000 canjes.</small></label>
+      </div>
+      <div class="admin-limited-hint"><span>♛</span><div><strong>También funciona con tenis limitados.</strong><small>Marca un producto como edición limitada al crearlo o editarlo. Aparecerá identificado en esta lista y el QR tendrá su promoción propia.</small></div></div>
+      <button class="boton boton-primario admin-create-button" type="submit">Generar QR promocional ↗</button>
+    </form>
+    {% else %}
+      <div class="admin-empty">Primero agrega un modelo de tenis en el catálogo.</div>
+      <a class="boton boton-primario" href="{{ url_for('agregar') }}">Agregar tenis</a>
+    {% endif %}
+  </div>
+  <aside class="admin-qr-guide">
+    <span class="etiqueta">CONTROL DE CANJES</span><h3>Un QR, un cupo por persona.</h3>
+    <p>Ejemplo: si configuras 25 personas, los primeros 25 visitantes pueden recibir el descuento. La persona 26 verá que la promoción se agotó.</p>
+    <div class="admin-guide-stat"><b>01</b><span>El administrador genera el QR.</span></div>
+    <div class="admin-guide-stat"><b>02</b><span>Los visitantes escanean y confirman.</span></div>
+    <div class="admin-guide-stat"><b>03</b><span>MongoDB cuenta los canjes y bloquea al llegar al límite.</span></div>
+  </aside>
+</section>
+
+<section class="admin-campaign-section">
+  <div class="admin-section-title"><div><span class="etiqueta">INVENTARIO DE CÓDIGOS</span><h2>QR creados</h2><p>Consulta los canjes, comparte el enlace o cambia el límite de personas.</p></div><span class="admin-count-pill">{{ campanas|length }} promociones</span></div>
+  {% if campanas %}
+  <div class="admin-campaign-grid">
+    {% for campana in campanas %}
+    <article class="admin-campaign-card {% if campana.es_limitado %}is-limited{% endif %}">
+      <div class="campaign-card-top"><span class="campaign-product-tag">{% if campana.es_limitado %}♛ EDICIÓN LIMITADA{% else %}👟 TENIS{% endif %}</span><span class="campaign-status {% if not campana.activa %}is-disabled{% elif campana.restantes == 0 %}is-exhausted{% else %}is-active{% endif %}">{% if not campana.activa %}Desactivado{% elif campana.restantes == 0 %}Agotado{% else %}Activo{% endif %}</span></div>
+      <div class="campaign-qr-row"><img src="{{ campana.imagen_qr }}" alt="QR de {{ campana.producto_nombre }}"><div><h3>{{ campana.producto_nombre }}</h3><strong class="campaign-discount">{{ campana.descuento_porcentaje }}% OFF</strong><small>Creado: {{ campana.creado_texto }}</small><small>Canjes: <b>{{ campana.canjeos }}/{{ campana.max_canjeos }}</b></small><small>Restantes: <b>{{ campana.restantes }}</b></small></div></div>
+      <div class="campaign-progress"><i style="width: {{ (campana.canjeos / campana.max_canjeos * 100) if campana.max_canjeos else 0 }}%"></i></div>
+      <div class="campaign-share"><input type="text" value="{{ campana.url_publica }}" readonly aria-label="Enlace del QR"><button type="button" class="boton boton-claro copiar-qr" data-url="{{ campana.url_publica }}">Copiar URL</button></div>
+      <a class="boton boton-secundario campaign-open" href="{{ campana.url_publica }}" target="_blank" rel="noopener">Probar QR</a>
+      <form method="POST" action="{{ url_for('admin_actualizar_limite_qr', campaign_id=campana._id) }}" class="campaign-limit-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Nuevo límite<input type="number" name="max_canjeos" min="{{ campana.canjeos }}" max="10000" value="{{ campana.max_canjeos }}" required></label><button class="boton boton-claro" type="submit">Actualizar límite</button>
+      </form>
+      <form method="POST" action="{{ url_for('admin_estado_qr', campaign_id=campana._id) }}" class="campaign-state-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="boton {% if campana.activa %}boton-contorno{% else %}boton-secundario{% endif %}" type="submit">{% if campana.activa %}Desactivar QR{% else %}Reactivar QR{% endif %}</button></form>
+      {% if campana.canjes %}
+      <details class="campaign-redemptions"><summary>Ver cupones emitidos ({{ campana.canjes|length }})</summary><div>{% for canje in campana.canjes %}<p><b>{{ canje.codigo_descuento }}</b><small>{{ canje.canjeado_en.strftime('%d/%m/%Y %H:%M UTC') if canje.canjeado_en else 'Canje confirmado' }}</small></p>{% endfor %}</div></details>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="admin-empty large"><span>▦</span><h3>Aún no hay promociones QR</h3><p>Selecciona un tenis, define el descuento y establece cuántas personas podrán canjearlo.</p></div>
+  {% endif %}
+</section>
+
+<script>
+document.querySelectorAll('.copiar-qr').forEach(button=>button.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(button.dataset.url);button.textContent='Copiado ✓';}catch(_){const input=document.createElement('textarea');input.value=button.dataset.url;document.body.appendChild(input);input.select();document.execCommand('copy');input.remove();button.textContent='Copiado ✓';}}));
+</script>
+{% endblock %}

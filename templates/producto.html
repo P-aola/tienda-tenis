@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ producto.nombre }} · PAOLA SNEAKERS{% endblock %}
+{% block contenido %}
+<section class="detail-page">
+  <a class="back-link" href="{{ url_for('index') }}">← Volver a la colección</a>
+  <div class="detail-layout">
+    <div class="detail-visual">{% if producto.imagen %}<img src="{{ producto.imagen }}" alt="{{ producto.nombre }}">{% else %}<div class="detail-shoe-art"><span>👟</span><small>PAOLA / SELECTED</small></div>{% endif %}{% if producto.edicion_limitada %}<span class="drop-label">♛ LIMITED DROP</span>{% endif %}</div>
+    <div class="detail-copy"><span class="eyebrow">{{ producto.categoria }} / PS SELECT</span><h1>{{ producto.nombre }}</h1><div class="detail-price">${{ '%.2f'|format(producto.precio) }} <small>MXN</small></div><p class="detail-description">Una pieza seleccionada para completar tu rotación. Revisa disponibilidad y agrégala a tu carrito.</p>
+      <div class="detail-stats"><div><small>DISPONIBILIDAD</small><b>{{ producto.disponibles }} / {{ producto.existencias }}</b></div><div><small>TIPO DE DROP</small><b>{% if producto.edicion_limitada %}LIMITADO{% else %}REGULAR{% endif %}</b></div></div>
+      {% if producto.disponibles > 0 %}<button type="button" class="button button-primary detail-add" data-add-cart="{{ producto._id|string }}">Agregar al carrito <span>＋</span></button>{% else %}<button class="button button-disabled detail-add" disabled>Agotado</button>{% endif %}
+      {% if producto.edicion_limitada %}<div class="detail-limited-note">♛ <span>DROP LIMITADO<br><small>Al agregarlo al carrito, tendrás 5 minutos para confirmar el pedido.</small></span></div>{% else %}<div class="detail-limited-note regular-note">✳ <span>STOCK REGULAR<br><small>Este modelo permanece en tu carrito sin temporizador hasta que confirmes.</small></span></div>{% endif %}
+      {% if es_admin %}<div class="detail-admin-links"><a href="{{ url_for('editar', id=producto._id|string) }}">Editar producto</a><a href="{{ url_for('admin_qr') }}">Administrar QR</a></div>{% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
