@@ -809,9 +809,7 @@ def admin_qr():
     return render_template("admin_qr.html", campanas=campanas, productos=lista_productos, csrf_token=obtener_csrf_admin())
 
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
-    @app.post("/admin/qr/limite/<campaign_id>")
+@app.post("/admin/qr/limite/<campaign_id>")
 @admin_required
 def admin_actualizar_limite_qr(campaign_id):
     validar_csrf_admin()
@@ -825,3 +823,7 @@ def admin_actualizar_limite_qr(campaign_id):
     else:
         flash("El límite ingresado no es válido.", "error")
     return redirect(url_for("admin_qr"))
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=True)
