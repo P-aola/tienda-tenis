@@ -701,9 +701,26 @@ def admin_logout():
     return redirect(url_for("index"))
 
 
-@app.route("/admin/qr")
+@app.route("/admin/qr", methods=["GET", "POST"])
 @admin_required
 def admin_qr():
+    if request.method == "POST":
+        producto_id = request.form.get("producto_id")
+        descuento = request.form.get("descuento")
+        limite_personas = request.form.get("limite_personas")
+        
+        token = secrets.token_urlsafe(8)
+        qr_campanas.insert_one({
+            "token": token,
+            "producto_id": producto_id,
+            "descuento": float(descuento) if descuento else 0,
+            "limite_personas": int(limite_personas) if limite_personas else 1,
+            "canjes": 0,
+            "created_at": ahora_utc()
+        })
+        flash("¡Campaña QR creada con éxito!", "success")
+        return redirect(url_for("admin_qr"))
+
     campanas = list(qr_campanas.find().sort("created_at", DESCENDING))
     for c in campanas:
         c["id_str"] = str(c["_id"])
