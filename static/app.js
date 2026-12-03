@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 (() => {
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -181,3 +182,19 @@
 
   loadCart();
 })();
+=======
+document.querySelectorAll(".copiar").forEach((boton) => {
+    boton.addEventListener("click", async () => {
+        const textoOriginal = boton.textContent;
+        try {
+            await navigator.clipboard.writeText(boton.dataset.enlace);
+            boton.textContent = "Dirección copiada";
+        } catch (_error) {
+            boton.textContent = "No se pudo copiar";
+        }
+        setTimeout(() => {
+            boton.textContent = textoOriginal;
+        }, 1800);
+    });
+});
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675

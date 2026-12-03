@@ -1,26 +1,38 @@
 import os
 import uuid
+<<<<<<< HEAD
 import secrets
 import base64
 import io
 from functools import wraps
+=======
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 from urllib.parse import urlparse, quote
 from dotenv import load_dotenv
 from datetime import datetime, timezone, timedelta
 
 load_dotenv()
 
+<<<<<<< HEAD
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+=======
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 from flask import (
     Flask, render_template, request, redirect,
     url_for, abort, jsonify, session, flash
 )
 
+<<<<<<< HEAD
 from pymongo import MongoClient, ReturnDocument, ASCENDING, DESCENDING
 from pymongo.errors import PyMongoError
 from bson import ObjectId
 import qrcode
+=======
+from pymongo import MongoClient, ReturnDocument
+from pymongo.errors import PyMongoError
+from bson import ObjectId
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 
 
 # =====================================================
@@ -29,6 +41,7 @@ import qrcode
 
 app = Flask(__name__)
 
+<<<<<<< HEAD
 # En local se permite ejecutar la tienda sin Atlas ni archivo .env. En Render,
 # la ausencia de MONGO_URI sigue siendo un error de configuración explícito.
 MONGO_URI = os.getenv("MONGO_URI", "").strip()
@@ -98,6 +111,39 @@ ordenes = base_datos["ordenes"]
 
 DURACION_RESERVA_MINUTOS = 5
 APP_BASE_URL = os.getenv("APP_BASE_URL", "").strip().rstrip("/")
+=======
+app.secret_key = os.getenv("SECRET_KEY")
+
+if not app.secret_key:
+    raise RuntimeError(
+        "Falta configurar la variable SECRET_KEY en el archivo .env."
+    )
+
+
+# =====================================================
+# CONEXIÓN CON MONGODB ATLAS
+# =====================================================
+
+MONGO_URI = os.getenv("MONGO_URI")
+
+if not MONGO_URI:
+    raise RuntimeError(
+        "Falta configurar la variable de entorno MONGO_URI."
+    )
+
+cliente = MongoClient(
+    MONGO_URI,
+    serverSelectionTimeoutMS=10000,
+    tz_aware=True
+)
+
+base_datos = cliente["tienda_tenis"]
+
+productos = base_datos["productos"]
+reservas = base_datos["reservas"]
+
+DURACION_RESERVA_MINUTOS = 5
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 
 
 # =====================================================
@@ -112,6 +158,7 @@ try:
 
     reservas.create_index("vence_en")
 
+<<<<<<< HEAD
     # Los tokens promocionales pertenecen a qr_campanas, no a productos.
     qr_campanas.create_index("token", unique=True, name="qr_campaign_token_unique")
     qr_campanas.create_index([("created_at", DESCENDING)], name="qr_campaign_created_idx")
@@ -189,6 +236,11 @@ def no_cache_qr_pages(response):
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
 
+=======
+except PyMongoError:
+    app.logger.exception("No se pudieron crear los índices.")
+
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 
 # =====================================================
 # FUNCIONES GENERALES
@@ -205,6 +257,7 @@ def obtener_reserva_id():
     return session["reserva_id"]
 
 
+<<<<<<< HEAD
 def asegurar_identidad_visitante():
     """Identificador anónimo de sesión para registrar quién ganó el canje."""
     if not session.get("qr_visitante_id"):
@@ -241,6 +294,8 @@ def url_publica_qr(token):
     return request.url_root.rstrip("/") + ruta
 
 
+=======
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 def validar_url_imagen(url):
 
     url = url.strip()
@@ -267,6 +322,7 @@ def validar_url_imagen(url):
 
 
 def liberar_reservas_vencidas():
+<<<<<<< HEAD
     ahora = ahora_utc()
 
     # One-time compatibility migration: in older releases every item had a
@@ -293,6 +349,8 @@ def liberar_reservas_vencidas():
                             {"$inc": {"reservadas": -cantidad}},
                             session=mongo_session
                         )
+=======
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 
     vencidas = list(reservas.find({
         "estado": "activa",
@@ -328,6 +386,7 @@ def liberar_reservas_vencidas():
 
 
 def reservar_unidad(producto_id, reserva_id):
+<<<<<<< HEAD
     """Add one unit to cart. Only limited editions hold stock for five minutes."""
     oid = ObjectId(producto_id)
     producto_actual = productos.find_one({"_id": oid})
@@ -462,6 +521,66 @@ def generar_qr_data_url(contenido):
     buffer = io.BytesIO()
     imagen.save(buffer, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+=======
+
+    ahora = ahora_utc()
+
+    vence = ahora + timedelta(
+        minutes=DURACION_RESERVA_MINUTOS
+    )
+
+    oid = ObjectId(producto_id)
+
+    with cliente.start_session() as mongo_session:
+
+        with mongo_session.start_transaction():
+
+            producto = productos.find_one_and_update(
+                {
+                    "_id": oid,
+                    "$expr": {
+                        "$gt": [
+                            {
+                                "$subtract": [
+                                    {"$ifNull": ["$existencias", 0]},
+                                    {"$ifNull": ["$reservadas", 0]}
+                                ]
+                            },
+                            0
+                        ]
+                    }
+                },
+                {
+                    "$inc": {"reservadas": 1}
+                },
+                return_document=ReturnDocument.AFTER,
+                session=mongo_session
+            )
+
+            if producto is None:
+                return False
+
+            reservas.update_one(
+                {
+                    "reserva_id": reserva_id,
+                    "producto_id": oid
+                },
+                {
+                    "$inc": {"cantidad": 1},
+                    "$set": {
+                        "estado": "activa",
+                        "vence_en": vence
+                    },
+                    "$setOnInsert": {
+                        "creada_en": ahora
+                    }
+                },
+                upsert=True,
+                session=mongo_session
+            )
+
+            return True
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 
 
 # =====================================================
@@ -514,6 +633,7 @@ def leer_formulario(datos=None):
         abort(400, description="La imagen debe ser una URL de texto.")
 
     imagen = validar_url_imagen(imagen)
+<<<<<<< HEAD
     try:
         precio = round(float(datos.get("precio", 1299)), 2)
     except (TypeError, ValueError):
@@ -522,15 +642,21 @@ def leer_formulario(datos=None):
         abort(400, description="El precio debe ser mayor a cero y menor a $1,000,000 MXN.")
     limitado_raw = datos.get("edicion_limitada", False)
     edicion_limitada = limitado_raw is True or str(limitado_raw).strip().lower() in {"1", "true", "on", "si", "sí", "yes"}
+=======
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 
     return {
         "nombre": nombre,
         "categoria": categoria,
         "estado": estado,
         "existencias": existencias,
+<<<<<<< HEAD
         "precio": precio,
         "imagen": imagen,
         "edicion_limitada": edicion_limitada,
+=======
+        "imagen": imagen,
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
         "reservadas": 0
     }
 
@@ -551,11 +677,16 @@ def buscar_producto_tienda(id):
 
 
 # =====================================================
+<<<<<<< HEAD
 # CATÁLOGO PRINCIPAL (QR PROMOCIONALES ADMINISTRADOS POR SEPARADO)
+=======
+# CATÁLOGO PRINCIPAL (CON GENERACIÓN DE QR CODIFICADO)
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 # =====================================================
 
 @app.route("/")
 def index():
+<<<<<<< HEAD
     liberar_reservas_vencidas()
     lista_productos = list(productos.find().sort("nombre", 1))
     for producto in lista_productos:
@@ -569,12 +700,39 @@ def index():
             "producto_id": producto["_id"], "activa": True
         })
     return render_template("index.html", productos=lista_productos)
+=======
+
+    liberar_reservas_vencidas()
+
+    lista_productos = list(productos.find())
+
+    for p in lista_productos:
+
+        p["disponibles"] = max(
+            0,
+            int(p.get("existencias", 0)) -
+            int(p.get("reservadas", 0))
+        )
+        
+        # Generación de identificador y QR dinámico codificado
+        p["id_str"] = str(p["_id"])
+        p["enlace_publico"] = url_for('ver_producto', id=p["id_str"], _external=True)
+        
+        enlace_seguro = quote(p["enlace_publico"], safe="")
+        p["enlace_qr"] = f"https://api.qrserver.com/v1/create-qr-code/?size=150x150&data={enlace_seguro}"
+
+    return render_template(
+        "index.html",
+        productos=lista_productos
+    )
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 
 
 # =====================================================
 # AGREGAR PRODUCTOS
 # =====================================================
 
+<<<<<<< HEAD
 @app.route("/agregar", methods=["GET", "POST"])
 @admin_required
 def agregar():
@@ -584,6 +742,17 @@ def agregar():
     datos = leer_formulario()
     productos.insert_one(datos)
     flash("Producto agregado correctamente. Para crear un QR promocional, entra al panel de administración.", "success")
+=======
+@app.route("/agregar", methods=["POST"])
+def agregar():
+
+    datos = leer_formulario()
+
+    productos.insert_one(datos)
+
+    flash("Producto agregado correctamente.", "success")
+
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
     return redirect(url_for("index"))
 
 
@@ -592,6 +761,7 @@ def agregar():
 # =====================================================
 
 @app.route("/editar/<id>", methods=["GET", "POST"])
+<<<<<<< HEAD
 @admin_required
 def editar(id):
 
@@ -601,6 +771,14 @@ def editar(id):
     if request.method == "POST":
 
         validar_csrf_admin()
+=======
+def editar(id):
+
+    prod = buscar_producto_tienda(id)
+
+    if request.method == "POST":
+
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
         datos = leer_formulario()
 
         datos["existencias"] = max(
@@ -621,8 +799,12 @@ def editar(id):
 
     return render_template(
         "editar.html",
+<<<<<<< HEAD
         producto=prod,
         csrf_token=obtener_csrf_admin()
+=======
+        producto=prod
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
     )
 
 
@@ -631,10 +813,15 @@ def editar(id):
 # =====================================================
 
 @app.route("/eliminar/<id>", methods=["POST"])
+<<<<<<< HEAD
 @admin_required
 def eliminar(id):
 
     validar_csrf_admin()
+=======
+def eliminar(id):
+
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
     prod = buscar_producto_tienda(id)
 
     if prod.get("reservadas", 0) > 0:
@@ -657,6 +844,7 @@ def eliminar(id):
 # RESERVAR PRODUCTOS (SOPORTA GET Y POST)
 # =====================================================
 
+<<<<<<< HEAD
 @app.post("/carrito/agregar/<id>")
 def carrito_agregar(id):
     liberar_reservas_vencidas()
@@ -946,12 +1134,47 @@ def admin_estado_qr(campaign_id):
     return redirect(url_for("admin_qr"))
 
 
+=======
+@app.route("/reservar/<id>", methods=["GET", "POST"])
+def reservar(id):
+
+    liberar_reservas_vencidas()
+
+    if not ObjectId.is_valid(id):
+        if request.method == "POST":
+            return jsonify({"success": False, "message": "Producto no válido."}), 404
+        abort(404, description="Producto no válido.")
+
+    reserva_id = obtener_reserva_id()
+
+    if reservar_unidad(id, reserva_id):
+        if request.method == "POST":
+            return jsonify({
+                "success": True,
+                "message": "Producto reservado temporalmente por 5 minutos."
+            }), 200
+        
+        flash("Producto reservado temporalmente por 5 minutos.", "success")
+        return redirect(url_for("ver_carrito"))
+
+    if request.method == "POST":
+        return jsonify({
+            "success": False,
+            "message": "La última unidad acaba de ser reservada por otro usuario."
+        }), 409
+
+    flash("La última unidad acaba de ser reservada por otro usuario.", "error")
+    return redirect(url_for("index"))
+
+
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 # =====================================================
 # PÁGINA INDIVIDUAL DEL PRODUCTO
 # =====================================================
 
 @app.route("/producto/<id>")
 def ver_producto(id):
+<<<<<<< HEAD
     """Compatibilidad con enlaces antiguos: abre la ficha pública sin crear QR."""
     buscar_producto_tienda(id)
     return redirect(url_for("ver_detalle", id=id))
@@ -967,6 +1190,29 @@ def ver_detalle(id):
     )
     producto["precio"] = round(float(producto.get("precio", 1299.00)), 2)
     return render_template("producto.html", producto=producto)
+=======
+
+    liberar_reservas_vencidas()
+
+    producto = buscar_producto_tienda(id)
+
+    producto["disponibles"] = max(
+        0,
+        int(producto.get("existencias", 0)) -
+        int(producto.get("reservadas", 0))
+    )
+
+    url_producto = (
+        request.url_root.rstrip("/") +
+        url_for("ver_producto", id=id)
+    )
+
+    return render_template(
+        "producto.html",
+        producto=producto,
+        url_producto=url_producto
+    )
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 
 
 # =====================================================
@@ -996,6 +1242,7 @@ def producto_json(producto):
         "categoria": producto["categoria"],
         "estado": producto["estado"],
         "existencias": producto.get("existencias", 0),
+<<<<<<< HEAD
         "precio": round(float(producto.get("precio", 1299.00)), 2),
         "reservadas": producto.get("reservadas", 0),
         "disponibles": 0 if producto.get("estado") == "Agotado" else max(
@@ -1003,6 +1250,15 @@ def producto_json(producto):
         ),
         "imagen": producto.get("imagen", ""),
         "edicion_limitada": es_tenis_limitado(producto)
+=======
+        "reservadas": producto.get("reservadas", 0),
+        "disponibles": max(
+            0,
+            int(producto.get("existencias", 0)) -
+            int(producto.get("reservadas", 0))
+        ),
+        "imagen": producto.get("imagen", "")
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
     }
 
 
@@ -1026,9 +1282,15 @@ def api_productos():
     liberar_reservas_vencidas()
 
     if request.method == "POST":
+<<<<<<< HEAD
         if not es_admin():
             abort(403, description="Solo el administrador puede agregar productos.")
         datos = leer_json()
+=======
+
+        datos = leer_json()
+
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
         resultado = productos.insert_one(datos)
 
         producto = buscar_producto_tienda(
@@ -1053,9 +1315,12 @@ def api_producto(id):
 
     prod = buscar_producto_tienda(id)
 
+<<<<<<< HEAD
     if request.method in {"PUT", "DELETE"} and not es_admin():
         abort(403, description="Solo el administrador puede modificar o eliminar productos.")
 
+=======
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
     if request.method == "PUT":
 
         datos = leer_json()
@@ -1098,6 +1363,7 @@ def api_producto(id):
 
 @app.route("/carrito")
 def ver_carrito():
+<<<<<<< HEAD
     resumen = resumen_carrito_actual()
     return render_template(
         "carrito.html", productos=resumen["items"], subtotal=resumen["subtotal"],
@@ -1241,6 +1507,98 @@ def ticket_compra(token):
     return render_template("ticket.html", pedido=pedido, qr_data=qr_data, url_ticket=url_ticket)
 
 
+=======
+
+    liberar_reservas_vencidas()
+
+    reserva_id = session.get("reserva_id")
+
+    productos_carrito = []
+
+    items = list(reservas.find({
+        "reserva_id": reserva_id,
+        "estado": "activa",
+        "vence_en": {"$gt": ahora_utc()}
+    })) if reserva_id else []
+
+    for item in items:
+
+        prod = productos.find_one({
+            "_id": item["producto_id"]
+        })
+
+        if not prod:
+            continue
+
+        productos_carrito.append({
+            "id": str(prod["_id"]),
+            "nombre": prod.get("nombre", "Tenis"),
+            "cantidad": int(item["cantidad"])
+        })
+
+    vence_en = min(
+        (i["vence_en"] for i in items),
+        default=None
+    )
+
+    return render_template(
+        "carrito.html",
+        productos=productos_carrito,
+        vence_en=vence_en
+    )
+
+
+# =====================================================
+# CANCELAR UNA RESERVA
+# =====================================================
+
+@app.route("/carrito/eliminar/<producto_id>", methods=["POST"])
+def carrito_eliminar(producto_id):
+
+    if not ObjectId.is_valid(producto_id):
+        abort(404)
+
+    reserva_id = session.get("reserva_id")
+
+    if not reserva_id:
+        return redirect(url_for("ver_carrito"))
+
+    oid = ObjectId(producto_id)
+
+    with cliente.start_session() as mongo_session:
+
+        with mongo_session.start_transaction():
+
+            eliminada = reservas.find_one_and_delete(
+                {
+                    "reserva_id": reserva_id,
+                    "producto_id": oid,
+                    "estado": "activa"
+                },
+                session=mongo_session
+            )
+
+            if eliminada:
+
+                productos.update_one(
+                    {"_id": oid},
+                    {
+                        "$inc": {
+                            "reservadas": -eliminada["cantidad"]
+                        }
+                    },
+                    session=mongo_session
+                )
+
+    flash(
+        "Reserva cancelada y producto liberado con éxito.",
+        "success"
+    )
+
+    return redirect(url_for("ver_carrito"))
+
+
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 # =====================================================
 # MANEJO DE ERRORES
 # =====================================================
@@ -1262,7 +1620,10 @@ def error_mongo(error):
 
 
 @app.errorhandler(400)
+<<<<<<< HEAD
 @app.errorhandler(403)
+=======
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 @app.errorhandler(404)
 @app.errorhandler(405)
 def error_peticion(error):
@@ -1286,15 +1647,22 @@ def error_peticion(error):
 if __name__ == "__main__":
 
     puerto = int(os.environ.get("PORT", 5000))
+<<<<<<< HEAD
     if LOCAL_MODE:
         print("\n🧪 SNEAKER STORE - MODO LOCAL (SQLite)")
         print(f"Base local: {getattr(cliente, 'path', 'instance/tienda_tenis.local.sqlite3')}")
         print(f"Catálogo: http://127.0.0.1:{puerto}")
         print(f"Admin: http://127.0.0.1:{puerto}/admin/login | usuario: paolaloli | contraseña: 9\n")
+=======
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
 
     app.run(
         host="0.0.0.0",
         port=puerto,
+<<<<<<< HEAD
         debug=os.getenv("FLASK_DEBUG", "false").lower() == "true",
+=======
+        debug=True,
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
         use_reloader=False
     )

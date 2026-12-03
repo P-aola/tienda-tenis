@@ -6,7 +6,17 @@
   <article class="ticket-card">
     <div class="ticket-top"><div><span class="eyebrow">PAOLA SNEAKERS / DIGITAL RECEIPT</span><h1>Tu ticket<span>.</span></h1><p>Guarda este código para consultar y validar tu pedido.</p></div><div class="ticket-stamp">PS<br><small>VERIFIED</small></div></div>
     <div class="ticket-order-id"><span>ORDER NUMBER</span><b>{{ pedido.codigo_orden }}</b><small>{{ pedido.created_at.strftime('%d.%m.%Y · %H:%M UTC') if pedido.created_at else '' }}</small></div>
-    <div class="ticket-content"><div class="ticket-lines">{% for item in pedido.items %}<div class="ticket-line"><div><b>{{ item.nombre }}</b><small>{{ item.cantidad }} par(es) · {% if item.edicion_limitada %}LIMITED DROP{% else %}REGULAR STOCK{% endif %}</small></div><strong>${{ '%.2f'|format(item.total) }}</strong></div>{% endfor %}</div><div class="ticket-total"><span>TOTAL · {{ pedido.moneda }}</span><strong>${{ '%.2f'|format(pedido.total) }}</strong></div></div>
+    <div class="ticket-content">
+      <div class="ticket-lines">
+        {% for item in pedido['items'] %}
+        <div class="ticket-line">
+          <div><b>{{ item.nombre }}</b><small>{{ item.cantidad }} par(es) · {% if item.edicion_limitada %}LIMITED DROP{% else %}REGULAR STOCK{% endif %}</small></div>
+          <strong>${{ '%.2f'|format(item.total) }}</strong>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="ticket-total"><span>TOTAL · {{ pedido.moneda }}</span><strong>${{ '%.2f'|format(pedido.total) }}</strong></div>
+    </div>
     <div class="ticket-bottom"><div class="ticket-customer"><span>PREPARADO PARA</span><b>{{ pedido.cliente_nombre }}</b>{% if pedido.cliente_correo %}<small>{{ pedido.cliente_correo }}</small>{% endif %}<span class="ticket-status">● {{ pedido.estado|upper }}</span></div><div class="ticket-qr"><img src="{{ qr_data }}" alt="QR de validación del pedido"><small>ESCANEA PARA VALIDAR</small></div></div>
     <div class="ticket-code">{{ pedido.ticket_token }}</div>
     <div class="ticket-actions"><button class="button button-dark" type="button" onclick="window.print()">Imprimir ticket ↓</button><a class="button button-primary" href="{{ url_for('index') }}">Volver a la colección ↗</a></div>

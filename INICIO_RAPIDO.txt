@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 SNEAKER STORE - INICIO LOCAL SIN MONGODB ATLAS
 
 NO NECESITAS CREAR UNA CUENTA DE ATLAS NI CONFIGURAR MONGO_URI PARA PROBAR.
@@ -32,3 +33,38 @@ Configura DATABASE_MODE=mongo, MONGO_URI, MONGO_DB, SECRET_KEY,
 ADMIN_USERNAME=paolaloli, ADMIN_PASSWORD=9, APP_BASE_URL y COOKIE_SECURE=true.
 La contraseña 9 es débil; cámbiala antes de hacer pública la tienda.
 No subas .env ni instance/ a GitHub.
+=======
+PROYECTO QR - FLASK + MONGODB ATLAS
+
+MAC
+1. python3 -m venv .venv
+2. source .venv/bin/activate
+3. python3 -m pip install -r requirements.txt
+4. cp .env.example .env
+5. Abrir .env y pegar la cadena completa en MONGO_URI
+6. python3 app.py
+7. Abrir http://127.0.0.1:5000
+
+WINDOWS
+1. py -m venv .venv
+2. .venv\Scripts\activate
+3. python -m pip install -r requirements.txt
+4. copy .env.example .env
+5. Abrir .env y pegar la cadena completa en MONGO_URI
+6. python app.py
+7. Abrir http://127.0.0.1:5000
+
+RENDER
+Build Command: pip install -r requirements.txt
+Start Command: gunicorn app:app
+
+Variables:
+MONGO_URI = cadena completa de Atlas
+MONGO_DB = catalogo_qr
+SECRET_KEY = una frase larga y privada
+
+IMPORTANTE
+- No escribir un punto despues de requirements.txt
+- No subir el archivo .env a GitHub
+- Para escanear desde celular, usar la aplicacion publicada en Render
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675

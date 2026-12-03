@@ -271,6 +271,7 @@ footer { padding: 25px; text-align: center; color: var(--gris); font-size: .85re
     .ficha-datos { grid-template-columns: 1fr; }
     .ficha-publica h1, .no-encontrado h1 { font-size: 2rem; }
 }
+<<<<<<< HEAD
 
 /* Panel de administrador y promociones QR con cupo configurable */
 .nav-logout-form{display:inline-flex;margin:0}.nav-logout-form button{border:0;background:transparent;color:#8a3e3e;font:inherit;font-weight:750;cursor:pointer;padding:0}
@@ -336,3 +337,5 @@ html[data-theme="dark"] .product-visual{background:radial-gradient(circle at 50%
 @media(max-width:900px){.site-header{gap:12px}.main-nav{gap:14px}.header-actions{gap:7px}.header-actions .theme-label{display:none}.header-actions .theme-toggle{width:40px;height:40px;justify-content:center;padding:8px}.header-actions .theme-icon{font-size:18px}}
 @media(max-width:660px){.site-header{display:flex;flex-wrap:wrap;align-items:center}.main-nav{order:3;width:100%;margin:0;justify-content:flex-start;overflow:auto}.header-actions{margin-left:auto;gap:6px}.header-admin-entry{min-height:38px;padding:7px 9px}.header-admin-entry .admin-entry-label{display:none}.header-admin-entry .crown-symbol{width:23px;height:23px}.header-actions .header-cart{margin-left:0}.drawer-size-control{grid-template-columns:1fr auto;gap:6px 10px}.drawer-size-control span{grid-column:1/-1}.drawer-size-control input{grid-column:1}.drawer-size-control output{grid-column:2;grid-row:2}}
 @media(max-width:390px){.header-actions{gap:5px}.header-actions .header-cart{gap:5px;padding:8px 9px}.header-actions .cart-trigger-label{display:none}.header-actions .theme-toggle{width:36px;height:36px}.header-admin-entry{width:36px;height:36px;padding:5px}.drawer-size-control{padding:11px 0}}
+=======
+>>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
