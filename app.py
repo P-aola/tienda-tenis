@@ -715,3 +715,69 @@ def admin_qr():
         p["id_str"] = str(p["_id"])
         
     return render_template("admin_qr.html", campanas=campanas, productos=lista_productos, csrf_token=obtener_csrf_admin())
+@app.post("/carrito/eliminar/<producto_id>")
+def carrito_eliminar(producto_id):
+    reserva_id = obtener_reserva_id()
+    if ObjectId.is_valid(producto_id):
+        # Buscar el item en el carrito para liberar stock si era limitado
+        item = reservas.find_one({"reserva_id": reserva_id, "producto_id": ObjectId(producto_id)})
+        if item:
+            if item.get("stock_reservado") or item.get("estado") == "activa":
+                cantidad = int(item.get("cantidad", 1))
+                productos.update_one(
+                    {"_id": ObjectId(producto_id), "reservadas": {"$gte": cantidad}},
+                    {"$inc": {"reservadas": -cantidad}}
+                )
+            reservas.delete_one({"_id": item["_id"]})
+    flash("Producto eliminado del carrito.", "success")
+    return redirect(url_for("ver_carrito"))
+
+
+@app.post("/finalizar-compra")
+def finalizar_compra():
+    reserva_id = obtener_reserva_id()
+    items = obtener_items_carrito(reserva_id)
+    if not items:
+        flash("Tu carrito está vacío.", "error")
+        return redirect(url_for("ver_carrito"))
+    
+    nombre_cliente = request.form.get("nombre_cliente", "").strip()
+    correo_cliente = request.form.get("correo_cliente", "").strip()
+    
+    if not nombre_cliente:
+        flash("Por favor ingresa tu nombre para el ticket.", "error")
+        return redirect(url_for("ver_carrito"))
+
+    # Generar token único para el ticket digital
+    ticket_token = secrets.token_urlsafe(16)
+    subtotal = sum(item["total"] for item in items)
+    
+    # Registrar la orden en la base de datos
+    ordenes.insert_one({
+        "ticket_token": ticket_token,
+        "nombre_cliente": nombre_cliente,
+        "correo_cliente": correo_cliente,
+        "items": items,
+        "subtotal": subtotal,
+        "created_at": ahora_utc()
+    })
+    
+    # Limpiar las reservas del carrito actual
+    reservas.delete_many({"reserva_id": reserva_id})
+    session.pop("reserva_id", None)
+    
+    flash("¡Pedido confirmado con éxito! Aquí tienes tu ticket digital.", "success")
+    return redirect(url_for("ver_ticket", token=ticket_token))
+
+
+@app.get("/ticket/<token>")
+def ver_ticket(token):
+    orden = ordenes.find_one({"ticket_token": token})
+    if not orden:
+        abort(404, description="El ticket no existe o ya expiró.")
+    
+    # Generar QR para el ticket
+    url_ticket = request.url
+    qr_data = generar_qr_data_url(url_ticket)
+    
+    return render_template("ticket.html", orden=orden, qr_data=qr_data)
