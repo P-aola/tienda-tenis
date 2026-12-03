@@ -598,16 +598,16 @@ def eliminar(id):
 # RESERVAR PRODUCTOS Y CARRITO
 # =====================================================
 
-@app.post("/carrito/agregar/<id>")
-def carrito_agregar(id):
-    liberar_reservas_vencidas()
-    if not ObjectId.is_valid(id):
-        return jsonify({"success": False, "message": "Producto no válido."}), 404
+def resumen_carrito_actual():
     reserva_id = obtener_reserva_id()
-    ok, message = reservar_unidad(id, reserva_id)
-    if not ok:
-        return jsonify({"success": False, "message": message}), 409
-    return jsonify({"success": True, "message": message, **resumen_carrito_actual()}), 200
+    items = obtener_items_carrito(reserva_id)
+    return {
+        "productos": items,  # <-- Esta es la clave que usa carrito.html
+        "items": items,
+        "count": sum(item["cantidad"] for item in items),
+        "subtotal": round(sum(item["total"] for item in items), 2),
+        "limited_count": sum(item["cantidad"] for item in items if item["es_limitado"])
+    }
 
 
 @app.get("/api/carrito")
