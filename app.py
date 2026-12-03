@@ -93,6 +93,7 @@ qr_campanas = base_datos["qr_campanas"]
 ordenes = base_datos["ordenes"]
 
 DURACION_RESERVA_MINUTOS = 5
+DURACION_QR_TEMPORAL_MINUTOS = 2  # Tiempo de reserva temporal para el QR
 APP_BASE_URL = os.getenv("APP_BASE_URL", "").strip().rstrip("/")
 
 
@@ -220,8 +221,25 @@ def es_tenis_limitado(producto):
     return "limitad" in categoria
 
 
+def liberar_qr_temporales_vencidos():
+    ahora = ahora_utc()
+    qr_campanas.update_many(
+        {"qr_reservas_temporales.vence_en": {"$lte": ahora}},
+        {"$pull": {"qr_reservas_temporales": {"vence_en": {"$lte": ahora}}}}
+    )
+
+
 def campana_agotada(campana):
-    return (not campana) or (not campana.get("activa", True)) or int(campana.get("canjeos", 0)) >= int(campana.get("max_canjeos", 1))
+    liberar_qr_temporales_vencidos()
+    campana_actual = qr_campanas.find_one({"_id": campana["_id"]}) if "_id" in campana else campana
+    if not campana_actual or not campana_actual.get("activa", True):
+        return True
+    
+    canjeos_realizados = int(campana_actual.get("canjeos", 0))
+    reservas_activas = len(campana_actual.get("qr_reservas_temporales", []))
+    max_cupos = int(campana_actual.get("max_canjeos", 1))
+    
+    return (canjeos_realizados + reservas_activas) >= max_cupos
 
 
 def url_publica_qr(token):
@@ -693,11 +711,12 @@ def ver_ticket(token):
 
 
 # =====================================================
-# QR PROMOCIONALES CON CUPOS
+# QR PROMOCIONALES CON CUPOS Y TEMPORIZADOR
 # =====================================================
 
 @app.get("/qr/<token>")
 def qr_publico(token):
+    liberar_qr_temporales_vencidos()
     campana = qr_campanas.find_one({"token": token})
     if not campana or not campana.get("activa", True):
         return render_template("qr_no_valido.html", inicio_url=url_for("index")), 404
@@ -707,18 +726,40 @@ def qr_publico(token):
         return render_template("qr_no_valido.html", inicio_url=url_for("index")), 404
 
     visitante_id = asegurar_identidad_visitante()
+    
     canje_previo = next((canje for canje in campana.get("canjes", []) if canje.get("visitante_id") == visitante_id), None)
     if canje_previo:
         return render_template("qr_canjeado.html", producto=producto, campana=campana, canje=canje_previo, repetido=True)
 
-    if campana_agotada(campana):
-        return render_template("qr_usado.html", inicio_url=url_for("index"), campana=campana), 410
+    reservas_temporales = campana.get("qr_reservas_temporales", [])
+    reserva_existente = next((r for r in reservas_temporales if r.get("visitante_id") == visitante_id), None)
+    
+    ahora = ahora_utc()
+    if not reserva_existente:
+        if campana_agotada(campana):
+            return render_template("qr_usado.html", inicio_url=url_for("index"), campana=campana), 410
+        
+        vence_reserva = ahora + timedelta(minutes=DURACION_QR_TEMPORAL_MINUTOS)
+        reserva_existente = {
+            "visitante_id": visitante_id,
+            "vence_en": vence_reserva
+        }
+        qr_campanas.update_one(
+            {"_id": campana["_id"]},
+            {"$push": {"qr_reservas_temporales": reserva_existente}}
+        )
 
     producto["es_limitado"] = es_tenis_limitado(producto)
     producto["edicion_limitada"] = producto["es_limitado"]
-    restantes = max(0, int(campana.get("max_canjeos", 1)) - int(campana.get("canjeos", 0)))
+    
+    campana_actualizada = qr_campanas.find_one({"_id": campana["_id"]})
+    ocupados = int(campana_actualizada.get("canjeos", 0)) + len(campana_actualizada.get("qr_reservas_temporales", []))
+    restantes = max(0, int(campana.get("max_canjeos", 1)) - ocupados + 1)
+    
     csrf_token = obtener_csrf_qr()
-    return render_template("qr_canjear.html", producto=producto, campana=campana, token=token, csrf_token=csrf_token, restantes=restantes)
+    vence_iso = reserva_existente["vence_en"].isoformat()
+    
+    return render_template("qr_canjear.html", producto=producto, campana=campana, token=token, csrf_token=csrf_token, restantes=restantes, vence_iso=vence_iso)
 
 
 @app.post("/qr/<token>/canjear")
@@ -728,6 +769,7 @@ def canjear_qr(token):
     if not csrf_enviado or not csrf_guardado or not secrets.compare_digest(csrf_enviado, csrf_guardado):
         abort(400, description="La sesión del canje expiró. Vuelve a escanear el QR.")
 
+    liberar_qr_temporales_vencidos()
     campana = qr_campanas.find_one({"token": token})
     if not campana or not campana.get("activa", True):
         return render_template("qr_no_valido.html", inicio_url=url_for("index")), 404
@@ -743,9 +785,6 @@ def canjear_qr(token):
     if canje_previo:
         return render_template("qr_canjeado.html", producto=producto, campana=campana, canje=canje_previo, repetido=True)
 
-    if int(campana.get("canjeos", 0)) >= int(campana.get("max_canjeos", 1)):
-        return render_template("qr_usado.html", inicio_url=url_for("index"), campana=campana), 410
-
     codigo_descuento = f"DESC-{secrets.token_hex(3).upper()}"
     nuevo_canje = {
         "visitante_id": visitante_id,
@@ -754,8 +793,12 @@ def canjear_qr(token):
     }
 
     resultado = qr_campanas.update_one(
-        {"token": token, "canjeos": {"$lt": campana.get("max_canjeos", 1)}},
-        {"$inc": {"canjeos": 1}, "$push": {"canjes": nuevo_canje}}
+        {"token": token, "activa": True},
+        {
+            "$inc": {"canjeos": 1},
+            "$push": {"canjes": nuevo_canje},
+            "$pull": {"qr_reservas_temporales": {"visitante_id": visitante_id}}
+        }
     )
 
     if resultado.modified_count == 0:
@@ -821,6 +864,7 @@ def admin_qr():
             "descuento_porcentaje": float(descuento_porcentaje) if descuento_porcentaje else 20,
             "max_canjeos": int(max_canjeos) if max_canjeos else 1,
             "canjeos": 0,
+            "qr_reservas_temporales": [],
             "activa": True,
             "created_at": ahora_utc()
         })
@@ -842,7 +886,6 @@ def admin_qr():
             c["qr_data_url"] = ""
             c["imagen_qr"] = ""
         
-        # Soportar nombres de variables de la plantilla admin_qr.html
         c["es_limitado"] = es_tenis_limitado(productos.find_one({"_id": c.get("producto_id")}))
         prod_obj = productos.find_one({"_id": c.get("producto_id")})
         c["producto_nombre"] = prod_obj.get("nombre", "Tenis") if prod_obj else "Tenis"
