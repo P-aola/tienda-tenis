@@ -33,8 +33,6 @@ import qrcode
 
 app = Flask(__name__)
 
-# En local se permite ejecutar la tienda sin Atlas ni archivo .env. En Render,
-# la ausencia de MONGO_URI sigue siendo un error de configuración explícito.
 MONGO_URI = os.getenv("MONGO_URI", "").strip()
 DATABASE_MODE = os.getenv("DATABASE_MODE", "auto").strip().lower()
 IS_RENDER = bool(os.getenv("RENDER") or os.getenv("RENDER_SERVICE_ID") or os.getenv("RENDER_EXTERNAL_URL"))
@@ -613,3 +611,46 @@ def eliminar(id):
             
     flash("Producto eliminado correctamente.", "success")
     return redirect(url_for("index"))
+
+
+# =====================================================
+# AUTENTICACIÓN Y PANEL DE ADMINISTRADOR (RUTAS FALTANTES)
+# =====================================================
+
+@app.route("/admin/login", methods=["GET", "POST"])
+def admin_login():
+    if request.method == "GET":
+        return render_template("admin_login.html", csrf_token=obtener_csrf_login())
+    
+    usuario = request.form.get("username", "").strip()
+    password = request.form.get("password", "").strip()
+    
+    admin_user = os.getenv("ADMIN_USERNAME", "paolaloli").strip()
+    admin_pass = os.getenv("ADMIN_PASSWORD", "9").strip()
+    
+    if usuario == admin_user and password == admin_pass:
+        session["admin_authenticated"] = True
+        session["admin_user"] = admin_user
+        flash("Sesión iniciada correctamente.", "success")
+        siguiente = request.args.get("next") or url_for("index")
+        return redirect(siguiente)
+    
+    flash("Usuario o contraseña incorrectos.", "error")
+    return render_template("admin_login.html", csrf_token=obtener_csrf_login()), 401
+
+
+@app.route("/admin/logout")
+def admin_logout():
+    session.pop("admin_authenticated", None)
+    session.pop("admin_user", None)
+    flash("Has cerrado sesión.", "info")
+    return redirect(url_for("index"))
+
+
+@app.route("/admin/qr")
+@admin_required
+def admin_qr():
+    campanas = list(qr_campanas.find().sort("created_at", DESCENDING))
+    for c in campanas:
+        c["id_str"] = str(c["_id"])
+    return render_template("admin_qr.html", campanas=campanas, csrf_token=obtener_csrf_admin())
