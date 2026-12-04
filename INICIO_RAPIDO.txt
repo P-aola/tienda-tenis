@@ -1,4 +1,7 @@
 <<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> 5c84d768cba7ea0b05ffc97ff6d180659b057a2a
 SNEAKER STORE - INICIO LOCAL SIN MONGODB ATLAS
 
 NO NECESITAS CREAR UNA CUENTA DE ATLAS NI CONFIGURAR MONGO_URI PARA PROBAR.
@@ -20,6 +23,10 @@ Tambien puedes abrir: http://127.0.0.1:5000/admin/login
 Despues de entrar, la corona te lleva al panel de administracion.
 
 Al iniciar por primera vez se cargan productos de demostracion, incluyendo tenis limitados.
+<<<<<<< HEAD
+Para agregar modelos, entra con paolaloli / 9 y pulsa «Añadir modelo» en la navegación o «Agregar nuevos tenis» desde el panel QR. Completa nombre, categoría, precio y existencias; la app verifica el guardado antes de mostrar éxito.
+=======
+>>>>>>> 5c84d768cba7ea0b05ffc97ff6d180659b057a2a
 Puedes crear, editar y eliminar productos; administrar promociones QR y sus limites de canje; agregar tenis al carrito; confirmar pedidos y emitir tickets QR. Solo las ediciones limitadas tienen reserva de 5 minutos.
 El boton claro/oscuro esta disponible desde cualquier pantalla. En el carrito lateral puedes ajustar su ancho con el control deslizante; el fondo ya no se desenfoca y el ancho elegido se recuerda en este navegador.
 
@@ -33,6 +40,11 @@ Configura DATABASE_MODE=mongo, MONGO_URI, MONGO_DB, SECRET_KEY,
 ADMIN_USERNAME=paolaloli, ADMIN_PASSWORD=9, APP_BASE_URL y COOKIE_SECURE=true.
 La contraseña 9 es débil; cámbiala antes de hacer pública la tienda.
 No subas .env ni instance/ a GitHub.
+<<<<<<< HEAD
+
+
+Estabilidad: el checkout conserva el carrito ante errores de base de datos; Render comprueba Atlas en /health.
+=======
 =======
 PROYECTO QR - FLASK + MONGODB ATLAS
 
@@ -68,3 +80,4 @@ IMPORTANTE
 - No subir el archivo .env a GitHub
 - Para escanear desde celular, usar la aplicacion publicada en Render
 >>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
+>>>>>>> 5c84d768cba7ea0b05ffc97ff6d180659b057a2a

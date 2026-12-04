@@ -1,0 +1,34 @@
+PAOLA SNEAKERS - SUBIR A GITHUB Y DESPLEGAR EN RENDER
+
+1. Extrae este ZIP.
+2. Entra a la carpeta Paola-Sneakers (donde están app.py y render.yaml).
+3. Crea un repositorio vacío en TU GitHub.
+4. Desde una terminal en esa carpeta, ejecuta:
+
+   git init
+   git branch -M main
+   git add .
+   git commit -m "Paola Sneakers - tienda, carrito y panel QR"
+   git remote add origin https://github.com/TU_USUARIO/TU_REPOSITORIO.git
+   git push -u origin main
+
+5. En Render conecta ese repositorio o elige New > Blueprint para leer render.yaml.
+6. Render configura DATABASE_MODE=mongo y genera SECRET_KEY. En Environment completa:
+
+   MONGO_URI = mongodb+srv://USUARIO:CONTRASENA@CLUSTER.mongodb.net/?retryWrites=true&w=majority
+   ADMIN_PASSWORD = una contraseña larga y privada
+   APP_BASE_URL = https://TU-SERVICIO.onrender.com
+
+   MONGO_DB = tienda_tenis (ya está en render.yaml)
+   ADMIN_USERNAME = paolaloli (ya está en render.yaml)
+   COOKIE_SECURE = true (ya está en render.yaml)
+
+SOBRE .env.example
+- .env.example sí se incluye en GitHub para mostrar el formato y los nombres de variables.
+- Su MONGO_URI es un EJEMPLO FICTICIO. Sustituye los marcadores solo en Render Environment.
+- El archivo .env real NO se sube; .gitignore lo excluye.
+- Nunca pegues una contraseña real en .env.example ni en un archivo que vayas a publicar.
+
+LOCAL
+- Haz doble clic en INICIAR_LOCAL.bat: usa SQLite local, sin Atlas.
+- La misma carpeta del proyecto sirve para local y producción; Render selecciona MongoDB mediante DATABASE_MODE=mongo.

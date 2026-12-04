@@ -1,0 +1,28 @@
+PAOLA SNEAKERS - CORRECCION DEL ERROR INTERNO AL FINALIZAR COMPRA
+
+CAUSA LOCALIZADA EN LA VERSION RECIBIDA
+La compra se guardaba en MongoDB/SQLite y despues redirigia a /ticket/<token>.
+En templates/ticket.html el ciclo usaba `pedido.items`. Como `pedido` es un diccionario,
+Jinja podia resolver `items` como el metodo dict.items en lugar de la clave con la lista,
+provocando un TypeError al renderizar el ticket. El usuario veia Internal Server Error aun
+cuando el pedido y el descuento de inventario ya podian haberse confirmado.
+
+CORRECCION
+- La plantilla ahora itera `pedido["items"]`.
+- Las plantillas antiguas que enlazaban a url_for('inicio') ahora usan url_for('index').
+- El checkout conserva el carrito y muestra un mensaje si falla una transaccion SQLite/MongoDB.
+- El ticket se mantiene accesible si falla solo la generacion de la imagen QR.
+- Se agregaron manejadores de errores con registro tecnico en el servidor y una pagina de error
+  de la marca en lugar de la pagina generica sin estilo.
+- Se agrego GET /health para que Render compruebe la base de datos. render.yaml usa /health.
+
+IMPORTANTE ANTES DE REPETIR COMPRAS
+Como el pedido se insertaba antes de renderizar el ticket, algunos intentos que mostraron 500
+pueden haber quedado guardados. Revisa la coleccion `ordenes` en la base `tienda_tenis`
+por el nombre/correo y la hora aproximada antes de volver a comprar. No borres pedidos ni
+inventario sin verificar primero.
+
+MISMO PROYECTO PARA AMBOS ENTORNOS
+- Local: DATABASE_MODE=local, SQLite en instance/tienda_tenis.local.sqlite3.
+- Render: render.yaml fija DATABASE_MODE=mongo y usa MONGO_URI de Atlas.
+- No se incluye .env ni credenciales en este ZIP.

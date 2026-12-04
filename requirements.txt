@@ -1,5 +1,9 @@
 Flask>=3.1,<4.0
+<<<<<<< HEAD
+pymongo[srv]>=4.13,<5.0
+=======
 pymongo>=4.13,<5.0
+>>>>>>> 5c84d768cba7ea0b05ffc97ff6d180659b057a2a
 python-dotenv>=1.0,<2.0
 gunicorn>=22.0,<24.0
 qrcode[pil]>=7.4,<9.0

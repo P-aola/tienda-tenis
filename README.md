@@ -1,4 +1,7 @@
 <<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> 5c84d768cba7ea0b05ffc97ff6d180659b057a2a
 # PAOLA SNEAKERS · Storefront + Limited Drops + QR Tickets
 
 Aplicación de tienda de tenis con Flask, inventario, promociones QR administradas, carrito lateral, reservas temporales exclusivas para ediciones limitadas y tickets de compra con QR.
@@ -68,6 +71,13 @@ El admin puede agregar modelos, establecer precio, existencias, imagen y marcar 
 
 ## 4. Variables para Render + MongoDB Atlas
 
+<<<<<<< HEAD
+El archivo `.env.example` incluye la variable `MONGO_URI` con una URI de ejemplo. Para pruebas manuales, copia `.env.example` a `.env` y reemplaza `USUARIO`, `CONTRASENA` y `CLUSTER` por los datos reales de MongoDB Atlas. No subas el archivo `.env` real a GitHub.
+
+En local, `DATABASE_MODE=auto` usa SQLite si no estás en Render; también puedes forzar `DATABASE_MODE=local`. Para conectar esta computadora a Atlas, usa `DATABASE_MODE=mongo` con una URI real.
+
+=======
+>>>>>>> 5c84d768cba7ea0b05ffc97ff6d180659b057a2a
 En Render crea un Web Service desde GitHub con:
 
 | Configuración | Valor |
@@ -75,14 +85,22 @@ En Render crea un Web Service desde GitHub con:
 | Runtime | Python 3 |
 | Build command | `pip install -r requirements.txt` |
 | Start command | `gunicorn app:app --workers 2 --threads 4 --timeout 120` |
+<<<<<<< HEAD
+| Health check path | `/health` |
+=======
 | Health check path | `/` |
+>>>>>>> 5c84d768cba7ea0b05ffc97ff6d180659b057a2a
 
 En **Environment** configura estas variables:
 
 | Key | Value |
 |---|---|
 | `DATABASE_MODE` | `mongo` |
+<<<<<<< HEAD
+| `MONGO_URI` | Tu cadena de conexión real de MongoDB Atlas (no la URI de ejemplo) |
+=======
 | `MONGO_URI` | Tu cadena de conexión real de MongoDB Atlas |
+>>>>>>> 5c84d768cba7ea0b05ffc97ff6d180659b057a2a
 | `MONGO_DB` | `tienda_tenis` |
 | `SECRET_KEY` | Una clave aleatoria larga y privada (Render puede generarla desde `render.yaml`) |
 | `ADMIN_USERNAME` | `paolaloli` |
@@ -90,13 +108,21 @@ En **Environment** configura estas variables:
 | `APP_BASE_URL` | `https://TU-SERVICIO.onrender.com` |
 | `COOKIE_SECURE` | `true` |
 
+<<<<<<< HEAD
+`render.yaml` ya prepara el servicio, instala dependencias, genera `SECRET_KEY` automáticamente y solicita los secretos `MONGO_URI`, `ADMIN_PASSWORD` y `APP_BASE_URL`. El endpoint `/health` comprueba la disponibilidad de la base de datos y no expone credenciales. Completa esos valores en Render. La URI de Atlas no se incluye en este ZIP.
+=======
 `render.yaml` ya prepara el servicio, instala dependencias, genera `SECRET_KEY` automáticamente y solicita los secretos `MONGO_URI`, `ADMIN_PASSWORD` y `APP_BASE_URL`. Completa esos valores en Render. La URI de Atlas no se incluye en este ZIP.
+>>>>>>> 5c84d768cba7ea0b05ffc97ff6d180659b057a2a
 
 ### Obtener MONGO_URI
 
 En MongoDB Atlas abre tu clúster → **Connect** → **Drivers** → copia la URI de Python. Reemplaza usuario, contraseña y clúster por los datos reales. En Atlas configura un usuario de base de datos y Network Access para el servicio.
 
+<<<<<<< HEAD
+Nunca subas el archivo `.env` real, una URI con credenciales reales ni la base local a GitHub. El `.gitignore` excluye `.env` y otros archivos de entorno privados, pero conserva `.env.example`; también excluye `instance/` y SQLite.
+=======
 Nunca subas el archivo `.env`, la URI de Atlas ni la base local a GitHub. El `.gitignore` excluye `.env`, `instance/` y SQLite.
+>>>>>>> 5c84d768cba7ea0b05ffc97ff6d180659b057a2a
 
 ## 5. Colecciones de MongoDB
 
@@ -118,11 +144,33 @@ Los índices se crean automáticamente al iniciar la aplicación.
 5. Agrega otra edición limitada y deja vencer el temporizador; comprueba que desaparezca y se libere stock.
 6. Intenta comprar un modelo regular después de que otro navegador agote el inventario; el checkout debe rechazarlo por falta de stock.
 7. Entra como `paolaloli`, cambia el tema claro/oscuro y recarga; debe recordar la elección.
+<<<<<<< HEAD
+8. Entra como administrador y pulsa «＋ Agregar nuevos tenis» desde el panel QR. Llena modelo, categoría, precio y existencias; guarda y verifica que aparezca en el catálogo.
+9. Crea una campaña promocional QR desde el panel y confirma que sigue teniendo su contador de canjes independiente del QR del ticket.
+=======
 8. Crea una campaña promocional QR desde el panel y confirma que sigue teniendo su contador de canjes independiente del QR del ticket.
+>>>>>>> 5c84d768cba7ea0b05ffc97ff6d180659b057a2a
 
 ## Seguridad
 
 La contraseña `9` se implementó porque fue solicitada, pero no es segura para una tienda publicada. Antes de difundir la URL, cambia `ADMIN_PASSWORD` en Render por una contraseña larga, única y no reutilizada. Los QR de tickets contienen tokens aleatorios de alta entropía; trátalos como enlaces privados del pedido.
+<<<<<<< HEAD
+
+
+## Correcciones de estabilidad
+
+- Se corrigieron referencias antiguas a `url_for('inicio')`; la ruta de catálogo real se llama `index`.
+- El checkout ahora captura errores de MongoDB y SQLite, registra el detalle técnico en el log del servidor y conserva el carrito para reintentar.
+- El ticket permanece visible aunque falle la generación de la imagen QR después de que el pedido ya quedó guardado.
+- Se añadió `/health` como comprobación de disponibilidad de la base de datos para Render.
+
+
+## Corrección del error al mostrar el ticket
+
+Se corrigió una incompatibilidad de Jinja con diccionarios en `templates/ticket.html`: el acceso `pedido.items` podía resolver el método `dict.items` en lugar de la clave de artículos. Ahora se usa `pedido["items"]`. Como el pedido se inserta antes de cargar la página del ticket, revisa la colección `ordenes` antes de repetir compras que previamente mostraron un 500.
+
+También se corrigieron referencias antiguas de navegación, se añadieron manejadores de errores para SQLite/MongoDB y una comprobación de base de datos en `/health`.
+=======
 =======
 # Demostracion QR con Flask y MongoDB Atlas
 
@@ -276,3 +324,4 @@ Comprueba que `MONGO_URI` exista en **Environment** y que Atlas permita las dire
 
 La imagen QR se obtiene de `api.qrserver.com`; se necesita conexion a Internet.
 >>>>>>> 150d60bed925ca25b454baac690115d27c5f4675
+>>>>>>> 5c84d768cba7ea0b05ffc97ff6d180659b057a2a
