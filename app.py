@@ -53,9 +53,6 @@ elif DATABASE_MODE == "mongo":
 elif IS_RENDER and MONGO_URI and not PLACEHOLDER_URI:
     LOCAL_MODE = False
 else:
-    # En una computadora local, auto significa SQLite aunque exista una URI de
-    # Atlas en un .env antiguo. Para probar Atlas explícitamente usa DATABASE_MODE=mongo.
-
     if IS_RENDER and (not MONGO_URI or PLACEHOLDER_URI):
         raise RuntimeError("Render no tiene MONGO_URI real. Configura Atlas y DATABASE_MODE=mongo.")
     LOCAL_MODE = True
@@ -63,9 +60,6 @@ else:
 secret_key = os.getenv("SECRET_KEY", "").strip()
 if not secret_key:
     if LOCAL_MODE:
-
-        # Clave de desarrollo fija para que las sesiones locales sobrevivan reinicios.
-
         secret_key = "ecostore-local-only-secret-change-before-deploy-2026"
     else:
         raise RuntimeError("Falta SECRET_KEY en Render. Genera una clave privada y agrégala a Environment.")
@@ -105,10 +99,7 @@ ordenes = base_datos["ordenes"]
 
 DURACION_RESERVA_MINUTOS = 5
 APP_BASE_URL = (os.getenv("APP_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL", "")).strip().rstrip("/")
-DURACION_QR_TEMPORAL_MINUTOS = 2  # Tiempo de reserva temporal para el QR
-APP_BASE_URL = os.getenv("APP_BASE_URL", "").strip().rstrip("/")
-
-
+DURACION_QR_TEMPORAL_MINUTOS = 2
 
 # =====================================================
 # ÍNDICES DE MONGODB
@@ -119,16 +110,11 @@ try:
         [("reserva_id", 1), ("producto_id", 1)],
         unique=True
     )
-
     reservas.create_index("vence_en")
-
-    # Los tokens promocionales pertenecen a qr_campanas, no a productos.
-
     qr_campanas.create_index("token", unique=True, name="qr_campaign_token_unique")
     qr_campanas.create_index([("created_at", DESCENDING)], name="qr_campaign_created_idx")
     ordenes.create_index("ticket_token", unique=True, name="order_ticket_token_unique")
     ordenes.create_index([("created_at", DESCENDING)], name="order_created_idx")
-
 except PyMongoError:
     app.logger.exception("No se pudieron crear los índices.")
 
@@ -187,7 +173,6 @@ def inyectar_estado_admin():
         "modo_base_datos": modo_base_datos,
         "modo_local": LOCAL_MODE,
         "admin_usuario_configurado": os.getenv("ADMIN_USERNAME", "paolaloli").strip(),
-        "admin_usuario_configurado": os.getenv("ADMIN_USERNAME", "paolaa").strip(),
         "admin_password_local_default": LOCAL_MODE and os.getenv("ADMIN_PASSWORD", "9") == "9",
         "cart_count": cantidad_carrito_actual(),
     }
@@ -217,7 +202,6 @@ def obtener_reserva_id():
 
 
 def asegurar_identidad_visitante():
-    """Identificador anónimo de sesión para registrar quién ganó el canje."""
     if not session.get("qr_visitante_id"):
         session["qr_visitante_id"] = uuid.uuid4().hex
         session.permanent = True
@@ -225,8 +209,6 @@ def asegurar_identidad_visitante():
 
 
 def obtener_csrf_qr():
-    """Token CSRF para que un sitio externo no pueda consumir el QR por el visitante."""
-
     if not session.get("csrf_qr"):
         session["csrf_qr"] = secrets.token_urlsafe(32)
         session.permanent = True
@@ -234,20 +216,12 @@ def obtener_csrf_qr():
 
 
 def es_tenis_limitado(producto):
-    """Reconoce el nuevo campo y categorías antiguas que ya decían 'limitado'."""
-
     if bool((producto or {}).get("edicion_limitada", False)):
         return True
     categoria = str((producto or {}).get("categoria", "")).strip().lower()
     return "limitad" in categoria
 
 
-def campana_agotada(campana):
-    return (not campana) or (not campana.get("activa", True)) or int(campana.get("canjeos", 0)) >= int(campana.get("max_canjeos", 1))
-
-
-def url_publica_qr(token):
-    """En local usa el host de pruebas; en producción respeta APP_BASE_URL."""
 def liberar_qr_temporales_vencidos():
     ahora = ahora_utc()
     qr_campanas.update_many(
@@ -261,11 +235,9 @@ def campana_agotada(campana):
     campana_actual = qr_campanas.find_one({"_id": campana["_id"]}) if "_id" in campana else campana
     if not campana_actual or not campana_actual.get("activa", True):
         return True
-    
     canjeos_realizados = int(campana_actual.get("canjeos", 0))
     reservas_activas = len(campana_actual.get("qr_reservas_temporales", []))
     max_cupos = int(campana_actual.get("max_canjeos", 1))
-    
     return (canjeos_realizados + reservas_activas) >= max_cupos
 
 
@@ -277,28 +249,6 @@ def url_publica_qr(token):
 
 
 def validar_url_imagen(url):
-
-
-    url = url.strip()
-
-    if not url:
-        return ""
-
-    if len(url) > 1000:
-        abort(400, description="La URL de la imagen es demasiado larga.")
-
-    try:
-        partes = urlparse(url)
-
-        if partes.scheme not in ("http", "https") or not partes.netloc:
-            abort(
-                400,
-                description="La imagen debe tener una URL válida que comience con http:// o https://."
-            )
-
-    except ValueError:
-        abort(400, description="La URL de la imagen no es válida.")
-
     url = url.strip()
     if not url:
         return ""
@@ -315,10 +265,6 @@ def validar_url_imagen(url):
 
 def liberar_reservas_vencidas():
     ahora = ahora_utc()
-
-    # One-time compatibility migration: in older releases every item had a
-    # five-minute hold. Convert active holds for regular models into persistent
-    # cart lines and release their stock. Limited editions keep the countdown.
     activas = list(reservas.find({"estado": "activa", "vence_en": {"$gt": ahora}}))
     for item in activas:
         producto = productos.find_one({"_id": item.get("producto_id")})
@@ -347,12 +293,6 @@ def liberar_reservas_vencidas():
     }))
 
     for candidata in vencidas:
-
-
-        with cliente.start_session() as mongo_session:
-
-            with mongo_session.start_transaction():
-
         with cliente.start_session() as mongo_session:
             with mongo_session.start_transaction():
                 eliminada = reservas.find_one_and_delete(
@@ -363,16 +303,6 @@ def liberar_reservas_vencidas():
                     },
                     session=mongo_session
                 )
-
-                if eliminada:
-
-                    productos.update_one(
-                        {"_id": eliminada["producto_id"]},
-                        {
-                            "$inc": {
-                                "reservadas": -eliminada["cantidad"]
-                            }
-                        },
                 if eliminada:
                     productos.update_one(
                         {"_id": eliminada["producto_id"]},
@@ -673,3 +603,13 @@ def editar(id):
 @app.route("/eliminar/<id>", methods=["POST"])
 @admin_required
 def eliminar(id):
+    validar_csrf_admin()
+    prod = buscar_producto_tienda(id)
+    
+    with cliente.start_session() as mongo_session:
+        with mongo_session.start_transaction():
+            reservas.delete_many({"producto_id": prod["_id"]}, session=mongo_session)
+            productos.delete_one({"_id": prod["_id"]}, session=mongo_session)
+            
+    flash("Producto eliminado correctamente.", "success")
+    return redirect(url_for("index"))
